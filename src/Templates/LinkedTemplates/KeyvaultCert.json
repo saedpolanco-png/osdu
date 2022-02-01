@@ -1,0 +1,153 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Azure location where the key vault should be created."
+            }
+        },
+        "keyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault."
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Azure location where the key vault should be created."
+            }
+        },
+        "certificateIssuerName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the certificate issuer name"
+            },
+            "defaultValue": "Self"
+        },
+        "certificateContentType": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the certificate content type"
+            },
+            "defaultValue": "application/x-pkcs12"
+        },
+        "certificateName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Name of the Certificate to be generated."
+            }
+        },
+        "identityResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Resource ID of the user-assigned managed identity."
+            }
+        },
+        "subjectName": {
+            "type": "string",
+            "metadata": {
+                "description": "Subject name to be used for creating the certificate"
+            }
+        },
+        "dnsName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the ID of the user-assigned managed identity."
+            }
+        },
+        "utcValue": {
+            "type": "string",
+            "defaultValue": "[utcNow()]"
+        }
+    },
+    "variables": {
+        "identityType": "UserAssigned",
+        "deploymentScriptKind": "AzurePowerShell",
+        "azPowerShellVersion": "6.3",
+        "timeout": "PT30M"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Resources/deploymentScripts",
+            "apiVersion": "2020-10-01",
+            "name": "[parameters('name')]",
+            "location": "[parameters('location')]",
+            "identity": {
+                "type": "[variables('identityType')]",
+                "userAssignedIdentities": {
+                    "[parameters('identityResourceId')]": {}
+                }
+            },
+            "kind": "[variables('deploymentScriptKind')]",
+            "properties": {
+                "forceUpdateTag": "[parameters('utcValue')]",
+                "azPowerShellVersion": "[variables('azPowerShellVersion')]",
+                "timeout": "[variables('timeout')]",
+                "arguments": "[format(' -vaultName {0} -certificateName {1} -subjectName {2} -dnsName {3} -secretContentType {4} -issuerName {5}', parameters('keyVaultName'), parameters('certificateName'), parameters('subjectName'), parameters('dnsName'), parameters('certificateContentType'), parameters('certificateIssuerName'))]",
+                "scriptContent": "
+                param(
+                    [string] [Parameter(Mandatory=$true)] $vaultName,
+                    [string] [Parameter(Mandatory=$true)] $certificateName,
+                    [string] [Parameter(Mandatory=$true)] $subjectName,
+                    [string[]] [Parameter(Mandatory=$true)] $dnsName,
+                    [string] [Parameter(Mandatory=$true)] $secretContentType,
+                    [string] [Parameter(Mandatory=$true)] $issuerName
+                );
+
+                $ErrorActionPreference = 'Stop';
+                $DeploymentScriptOutputs = @{};
+
+                $existingCert = Get-AzKeyVaultCertificate -VaultName $vaultName -Name $certificateName;
+
+                if ($existingCert -and $existingCert.Certificate.Subject -eq $subjectName) {
+
+                    Write-Host 'Certificate $certificateName in vault $vaultName is already present.';
+
+                    $DeploymentScriptOutputs['certThumbprint'] = $existingCert.Thumbprint;
+                    $DeploymentScriptOutputs['cert'] = $existingCert;
+                    $existingCert | Out-String;
+                }
+                else {
+                    $policy = New-AzKeyVaultCertificatePolicy -SubjectName $subjectName -IssuerName $issuerName -ValidityInMonths 12 -DnsName $dnsName -KeyUsage CrlSign,DataEncipherment,DigitalSignature,KeyAgreement,KeyCertSign,KeyEncipherment -SecretContentType $secretContentType -RenewAtNumberOfDaysBeforeExpiry 30 -KeySize 2048 -KeyType RSA -ReuseKeyOnRenewal -Verbose;
+
+                    Add-AzKeyVaultCertificate -VaultName $vaultName -Name $certificateName -CertificatePolicy $policy -Verbose;
+
+                    $tries = 0;
+                    do {
+                    Write-Host 'Waiting for certificate creation completion...';
+                    Start-Sleep -Seconds 10;
+                    $operation = Get-AzKeyVaultCertificateOperation -VaultName $vaultName -Name $certificateName;
+                    $tries++;
+
+                    if ($operation.Status -eq 'failed')
+                    {
+                        throw 'Creating certificate $certificateName in vault $vaultName failed with error $($operation.ErrorMessage)';
+                    }
+
+                    if ($tries -gt 120)
+                    {
+                        throw 'Timed out waiting for creation of certificate $certificateName in vault $vaultName';
+                    }
+                    } while ($operation.Status -ne 'completed');
+
+                    $newCert = Get-AzKeyVaultCertificate -VaultName $vaultName -Name $certificateName;
+                    $DeploymentScriptOutputs['certThumbprint'] = $newCert.Thumbprint;
+                    $DeploymentScriptOutputs['cert'] = $newCert;
+                    $newCert | Out-String;
+                }
+                ",
+                "cleanupPreference": "OnSuccess",
+                "retentionInterval": "P1D"
+            }
+        }
+    ],
+    "outputs": {
+        "certificate": {
+            "value": "[reference(parameters('name')).outputs.cert]",
+            "type": "object"
+        }
+    }
+}

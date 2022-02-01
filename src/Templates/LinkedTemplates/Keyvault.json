@@ -1,0 +1,202 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Key Vault"
+            },
+            "maxLength": 50,
+            "minLength": 5
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for all resources."
+            }
+        },
+        "tenantId": {
+            "type": "string",
+            "metadata": {
+                "description": "Tenant Id for all resources."
+            }
+        },
+        "servicePrincipalObjectId": {
+            "type": "string",
+            "metadata": {
+                "description": "Service Principal Object Id which will be added with a policy of accessing this key vault fully."
+            }
+        },
+        "managedIdentityPrincipalObjectId": {
+            "type": "string",
+            "metadata": {
+                "description": "User Assigned OSDUU Principal Object Id which will be added with a policy of accessing this key vault fully."
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "keyVaultSkuName": {
+            "type": "string",
+            "metadata": {
+                "description": "The SKU Name of the Key Vault"
+            },
+            "defaultValue": "standard",
+            "allowedValues": [
+                "standard",
+                "premium"
+            ]
+        },
+        "keyPermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of key permissions, must be one or more from the following: backup, create, decrypt, delete, encrypt, get, import, list, purge, recover, restore, sign, unwrapKey, update, verify and wrapKey."
+            },
+            "defaultValue": [
+                "create",
+                "get",
+                "list",
+                "delete",
+                "encrypt",
+                "decrypt",
+                "recover",
+                "restore",
+                "purge"
+            ]
+        },
+        "secretPermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of secret permissions, must be one or more from the following: backup, delete, get, list, purge, recover, restore and set. "
+            },
+            "defaultValue": [
+                "set",
+                "get",
+                "list",
+                "delete",
+                "recover",
+                "restore",
+                "purge"
+            ]
+        },
+        "certificatePermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of storage permissions, must be one or more from the following: backup, delete, deletesas, get, getsas, list, listsas, purge, recover, regeneratekey, restore, set, setsas and update."
+            },
+            "defaultValue": [
+                "create",
+                "get",
+                "list",
+                "delete",
+                "recover",
+                "restore",
+                "purge",
+                "import",
+                "listissuers",
+                "getissuers",
+                "setissuers"
+            ]
+        },
+        "secrets": {
+            "type": "array",
+            "metadata": {
+                "description": "An array of secrets for the Key Vault"
+            },
+            "defaultValue": []
+        }
+    },
+    "variables": {
+        "deploymentMode": "Incremental",
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 90,
+        "keyVaultSkuFamily": "A",
+        "keyVaultPolicyDeploymentName": "[concat(parameters('name'), '-policyDeployment')]"
+    },
+    "resources": [
+        {
+            "name": "[parameters('name')]",
+            "type": "Microsoft.KeyVault/vaults",
+            "apiVersion": "2019-09-01",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "properties": {
+                "enabledForDeployment": true,
+                "enabledForTemplateDeployment": true,
+                "enabledForDiskEncryption": true,
+                "enableSoftDelete": "[variables('enableSoftDelete')]",
+                "softDeleteRetentionInDays": "[variables('softDeleteRetentionInDays')]",
+                "tenantId": "[parameters('tenantId')]",
+                "accessPolicies": [],
+                "sku": {
+                    "name": "[parameters('keyVaultSkuName')]",
+                    "family": "[variables('keyVaultSkuFamily')]"
+                }
+            }
+        },
+        {
+            "name": "[concat(parameters('name'), '/', parameters('secrets')[copyIndex('secetscopy')].key)]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "2019-09-01",
+            "location": "[parameters('location')]",
+            "properties": {
+                "value": "[parameters('secrets')[copyIndex('secetscopy')].value]"
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', parameters('name'))]"
+            ],
+            "copy": {
+                "name": "secetscopy",
+                "count": "[length(parameters('secrets'))]"
+            }
+        },
+        {
+            "name": "[variables('keyVaultPolicyDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "KeyvaultPolicy.json"
+                },
+                "parameters": {
+                    "keyVaultname": {
+                        "value": "[parameters('name')]"
+                    },
+                    "tenantId": {
+                        "value": "[parameters('tenantId')]"
+                    },
+                    "objectIds": {
+                        "value": [
+                            "[parameters('servicePrincipalObjectId')]",
+                            "[parameters('managedIdentityPrincipalObjectId')]"
+                        ]
+                    },
+                    "keyPermissions": {
+                        "value": "[parameters('keyPermissions')]"
+                    },
+                    "secretPermissions": {
+                        "value": "[parameters('secretPermissions')]"
+                    },
+                    "certificatePermissions": {
+                        "value": "[parameters('certificatePermissions')]"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', parameters('name'))]"
+            ]
+        }
+    ],
+    "outputs": {
+        "keyvaultUri": {
+            "type": "string",
+            "value": "[reference(resourceId('Microsoft.KeyVault/vaults', parameters('name'))).vaultUri]"
+        }
+    }
+}

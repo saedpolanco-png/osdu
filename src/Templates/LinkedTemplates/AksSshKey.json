@@ -1,0 +1,106 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of deployment."
+            }
+        },
+        "keyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault."
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Azure location where the key vault should be created."
+            }
+        },
+        "adminUsername": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the admin username of aks."
+            }
+        },
+        "identityResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Resource ID of the user-assigned managed identity."
+            }
+        },
+        "utcValue": {
+            "type": "string",
+            "defaultValue": "[utcNow()]"
+        }
+
+
+    },
+    "variables": {
+        "identityType": "UserAssigned",
+        "deploymentScriptKind": "AzurePowerShell",
+        "azPowerShellVersion": "6.3",
+        "timeout": "PT30M",
+        "publicKeyName": "aks-public-ssh-key",
+        "privatekeyName": "aks-private-ssh-key",
+        "sshFileNamePublic": "aks-ssh-key.pub",
+        "sshFileNamePrivate": "aks-ssh-key"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Resources/deploymentScripts",
+            "apiVersion": "2020-10-01",
+            "name": "[parameters('name')]",
+            "location": "[parameters('location')]",
+            "identity": {
+                "type": "[variables('identityType')]",
+                "userAssignedIdentities": {
+                    "[parameters('identityResourceId')]": {}
+                }
+            },
+            "kind": "[variables('deploymentScriptKind')]",
+            "properties": {
+                "forceUpdateTag": "[parameters('utcValue')]",
+                "azPowerShellVersion": "[variables('azPowerShellVersion')]",
+                "timeout": "[variables('timeout')]",
+                "arguments": "[format(' -vaultName {0} -publickeyName {1} -privatekeyName {2} -adminUsername {3}  -sshFileNamePublic {4} -sshFileNamePrivate {5}', parameters('keyVaultName'), variables('publicKeyName'), variables('privatekeyName'),parameters('adminUsername'),variables('sshFileNamePublic'),variables('sshFileNamePrivate'))]",
+                "scriptContent": "
+                param(
+                    [string] [Parameter(Mandatory=$true)] $vaultName,
+                    [string] [Parameter(Mandatory=$true)] $publickeyName,
+                    [string] [Parameter(Mandatory=$true)] $privatekeyName,
+                    [string] [Parameter(Mandatory=$true)] $adminUsername,
+                    [string] [Parameter(Mandatory=$true)] $sshFileNamePublic,
+                    [string] [Parameter(Mandatory=$true)] $sshFileNamePrivate
+                );
+                $ErrorActionPreference = 'Stop';
+                $DeploymentScriptOutputs = @{};              
+                If(!$(Get-AzKeyVaultSecret -VaultName $vaultName  -Name $publickeyName -AsPlainText) -or !$(Get-AzKeyVaultSecret -VaultName $vaultName  -Name $privatekeyName -AsPlainText) )
+                {
+                    ssh-keygen -t rsa -b 2048 -C $adminUsername -f $sshFileNamePrivate ;
+                    $sshPublicKey=Get-Content $sshFileNamePublic -Raw                                     
+                    $publickeysecretvalue = ConvertTo-SecureString $sshPublicKey -AsPlainText -Force;
+                    Set-AzKeyVaultSecret -VaultName $vaultName -Name $publickeyName -SecretValue $publickeysecretvalue;
+                    $sshPvtKey =  Get-Content $sshFileNamePrivate -Raw
+                    $sshPvtKeySecureSecret = ConvertTo-SecureString -String $sshPvtKey -AsPlainText -Force
+                    Set-AzKeyVaultSecret -VaultName $vaultName -Name $privatekeyName -SecretValue $sshPvtKeySecureSecret;                    
+                }
+                $publicSshKey = Get-AzKeyVaultSecret -VaultName $vaultName  -Name $publickeyName -AsPlainText;
+                $DeploymentScriptOutputs['publicSshKey'] = $publicSshKey;
+                $publicSshKey | Out-String;
+                ",
+                "cleanupPreference": "OnSuccess",
+                "retentionInterval": "P1D"
+            }
+        }
+    ],
+    "outputs": {
+        "publicSshKey": {
+            "value": "[reference(parameters('name')).outputs.publicSshKey]",
+            "type": "string"
+        }
+    }
+}

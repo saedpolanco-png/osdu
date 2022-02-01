@@ -1,0 +1,250 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Cosmos DB"
+            },
+            "maxLength": 50,
+            "minLength": 5
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for all resources."
+            }
+        },
+        "primaryReplicaLocation": {
+            "type": "string",
+            "metadata": {
+                "description": "Georeplication location enabled for the Cosmos DB account."
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "kind": {
+            "type": "string",
+            "defaultValue": "GlobalDocumentDB",
+            "metadata": {
+                "description": "Determines the kind of CosmosDB to create"
+            },
+            "allowedValues": [
+                "GlobalDocumentDB",
+                "MongoDB",
+                "Parse"
+            ]
+        },
+        "enableAutomaticFailover": {
+            "type": "bool",
+            "defaultValue": false,
+            "metadata": {
+                "description": "Determines if automatic failover is enabled for the created CosmosDB."
+            }
+        },
+        "databases": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of Cosmos DB SQL Databases"
+            },
+            "defaultValue": []
+        },
+        "sqlCollections": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of cosmos collection names to create"
+            },
+            "defaultValue": []
+        },
+        "graphDatabases": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of Cosmos DB Graph Databases"
+            },
+            "defaultValue": []
+        },
+        "graphs": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of cosmos graphs to create"
+            },
+            "defaultValue": []
+        },
+        "consistencyLevel": {
+            "type": "string",
+            "defaultValue": "Session",
+            "metadata": {
+                "description": "The Consistency Level to use for this CosmosDB Account."
+            },
+            "allowedValues": [
+                "Eventual",
+                "Session",
+                "BoundedStaleness",
+                "Strong",
+                "ConsistentPrefix"
+            ]
+        },
+        "cosmosDbApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Cosmos DB"
+            }
+        }
+    },
+    "variables": {
+        "cosmosDbApiVersion": "[parameters('cosmosDbApiVersion')]",
+        "databaseAccountOfferType": "Standard",
+        "failoverPriority": 0
+    },
+    "resources": [
+        {
+            "name": "[parameters('name')]",
+            "type": "Microsoft.DocumentDB/databaseAccounts",
+            "apiVersion": "[variables('cosmosDbApiVersion')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "kind": "[parameters('kind')]",
+            "properties": {
+                "consistencyPolicy": {
+                    "defaultConsistencyLevel": "[parameters('consistencyLevel')]"
+                },
+                "locations": [
+                    {
+                        "locationName": "[parameters('primaryReplicaLocation')]",
+                        "failoverPriority": "[variables('failoverPriority')]"
+                    }
+                ],
+                "databaseAccountOfferType": "[variables('databaseAccountOfferType')]",
+                "enableAutomaticFailover": "[parameters('enableAutomaticFailover')]",
+                "capabilities": "[if(equals(length(parameters('graphDatabases')),0), createArray(), array(createObject('name', 'EnableGremlin')))]"
+            }
+        },
+        {
+            "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases",
+            "name": "[concat(parameters('name'), '/', parameters('databases')[copyIndex('databasescopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/', parameters('name'))]"
+            ],
+            "properties": {
+                "resource": {
+                    "id": "[parameters('databases')[copyIndex('databasescopy')].name]"
+                },
+                "options": {
+                    "autoscaleSettings": {
+                        "maxThroughput": "[parameters('databases')[copyIndex('databasescopy')].throughput]"
+                    }
+                }
+            },
+            "copy": {
+                "name": "databasescopy",
+                "count": "[length(parameters('databases'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers",
+            "name": "[concat(parameters('name'), '/', parameters('sqlCollections')[copyIndex('collectionscopy')].databaseName, '/', parameters('sqlCollections')[copyIndex('collectionscopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', parameters('name'), parameters('sqlCollections')[copyIndex('collectionscopy')].databaseName)]",
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/', parameters('name'))]"
+            ],
+            "properties": {
+                "resource": {
+                    "id": "[parameters('sqlCollections')[copyIndex('collectionscopy')].name]",
+                    "partitionKey": {
+                        "paths": [
+                            "[parameters('sqlCollections')[copyIndex('collectionscopy')].partitionKeyPath]"
+                        ],
+                        "kind": "hash",
+                        "version": 2
+                    }
+                },
+                "options": "[if(contains(parameters('sqlCollections')[copyIndex('collectionscopy')], 'throughput'), 
+                createObject('autoscaleSettings', createObject('maxThroughput', parameters('sqlCollections')[copyIndex('collectionscopy')].throughput)),
+                createObject())]"
+            },
+            "copy": {
+                "name": "collectionscopy",
+                "count": "[length(parameters('sqlCollections'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DocumentDB/databaseAccounts/gremlinDatabases",
+            "name": "[concat(parameters('name'), '/', parameters('graphDatabases')[copyIndex('graphdatabasescopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/', parameters('name'))]"
+            ],
+            "properties": {
+                "resource": {
+                    "id": "[parameters('graphDatabases')[copyIndex('graphdatabasescopy')].name]"
+                },
+                "options": {
+                    "autoscaleSettings": {
+                        "maxThroughput": "[parameters('graphDatabases')[copyIndex('graphdatabasescopy')].throughput]"
+                    }
+                }
+            },
+            "copy": {
+                "name": "graphdatabasescopy",
+                "count": "[length(parameters('graphDatabases'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DocumentDb/databaseAccounts/gremlinDatabases/graphs",
+            "name": "[concat(parameters('name'), '/', parameters('graphs')[copyIndex('graphscopy')].databaseName, '/', parameters('graphs')[copyIndex('graphscopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/gremlinDatabases', parameters('name'), parameters('graphs')[copyIndex('graphscopy')].databaseName)]",
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/', parameters('name'))]"
+            ],
+            "properties": {
+                "resource": {
+                    "id": "[parameters('graphs')[copyIndex('graphscopy')].name]",
+                    "partitionKey": {
+                        "paths": [
+                            "[parameters('graphs')[copyIndex('graphscopy')].partitionKeyPath]"
+                        ],
+                        "kind": "hash",
+                        "version": 2
+                    },
+                    "indexingPolicy": {
+                        "automatic": true,
+                        "indexingMode": "consistent",
+                        "includedPaths": [
+                            {
+                                "path": "/*"
+                            }
+                        ],
+                        "excludedPaths": [
+                            {
+                                "path": "/\"_etag\"/?"
+                            }
+                        ]
+                    },
+                    "conflictResolutionPolicy": {
+                        "mode": "LastWriterWins",
+                        "conflictResolutionPath": "/_ts"
+                    }
+                },
+                "options": "[if(contains(parameters('graphs')[copyIndex('graphscopy')], 'throughput'), 
+                createObject('autoscaleSettings', createObject('maxThroughput', parameters('graphs')[copyIndex('graphscopy')].throughput)),
+                createObject())]"
+            },
+            "copy": {
+                "name": "graphscopy",
+                "count": "[length(parameters('graphs'))]"
+            }
+        }
+    ],
+    "outputs": {
+
+    }
+}

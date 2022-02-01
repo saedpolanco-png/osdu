@@ -1,0 +1,86 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "keyVaultname": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the Key Vault resource."
+            }
+        },
+        "tenantId": {
+            "type": "string",
+            "metadata": {
+                "description": "The Azure Active Directory tenant ID that should be used for authenticating requests to the key vault."
+            }
+        },
+        "objectIds": {
+            "type": "array",
+            "metadata": {
+                "description": "The object IDs of a user, service principal or security group in the Azure Active Directory tenant for the vault. The object ID must be unique for the list of access policies. Changing this forces a new resource to be created."
+            }
+        },
+        "keyPermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of key permissions, must be one or more from the following: backup, create, decrypt, delete, encrypt, get, import, list, purge, recover, restore, sign, unwrapKey, update, verify and wrapKey."
+            },
+            "defaultValue": [
+                "create",
+                "delete",
+                "get",
+                "list"
+            ]
+        },
+        "secretPermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of secret permissions, must be one or more from the following: backup, delete, get, list, purge, recover, restore and set. "
+            },
+            "defaultValue": [
+                "delete",
+                "get",
+                "set",
+                "list"
+            ]
+        },
+        "certificatePermissions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of storage permissions, must be one or more from the following: backup, delete, deletesas, get, getsas, list, listsas, purge, recover, regeneratekey, restore, set, setsas and update."
+            },
+            "defaultValue": [
+                "create",
+                "delete",
+                "get",
+                "list"
+            ]
+        }
+    },
+    "variables": {
+    },
+    "resources": [
+        {
+            "name": "[concat(parameters('keyVaultName'), '/add')]",
+            "type": "Microsoft.KeyVault/vaults/accessPolicies",
+            "apiVersion": "2019-09-01",
+            "properties": {
+                "copy": [
+                    {
+                        "name": "accessPolicies",
+                        "count": "[length(parameters('objectIds'))]",
+                        "input": {
+                            "tenantId": "[parameters('tenantId')]",
+                            "objectId": "[parameters('objectIds')[copyIndex('accessPolicies')]]",
+                            "permissions": {
+                                "keys": "[parameters('keyPermissions')]",
+                                "secrets": "[parameters('secretPermissions')]",
+                                "certificates": "[parameters('certificatePermissions')]"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

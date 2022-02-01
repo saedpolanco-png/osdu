@@ -1,0 +1,238 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "storageAccountName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of the storage account (globally unique name)"
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Region in which storage account should be created"
+            }
+        },
+        "skuName": {
+            "type": "string",
+            "defaultValue": "Standard_LRS",
+            "allowedValues": [
+                "Standard_LRS",
+                "Standard_GRS",
+                "Standard_RAGRS",
+                "Standard_ZRS",
+                "Premium_LRS",
+                "Premium_ZRS",
+                "Standard_GZRS",
+                "Standard_RAGZRS"
+            ]
+        },
+        "skuTier": {
+            "type": "string",
+            "defaultValue": "Standard",
+            "allowedValues": [
+                "Standard",
+                "Premium"
+            ]
+        },
+        "kind": {
+            "type": "string",
+            "defaultValue": "StorageV2",
+            "allowedValues": [
+                "Storage",
+                "StorageV2",
+                "BlobStorage",
+                "FileStorage",
+                "BlockBlobStorage"
+            ]
+        },
+        "containers": {
+            "type": "array",
+            "defaultValue": [],
+            "metadata": {
+                "description": "Container infomration that needs to be created in storage account"
+            }
+        },
+        "queues": {
+            "type": "array",
+            "defaultValue": [],
+            "metadata": {
+                "description": "Queue information that needs to be created in storage account"
+            }
+        },
+        "fileShares": {
+            "type": "array",
+            "defaultValue": [],
+            "metadata": {
+                "description": "Fileshare information that needs to be created in storage account"
+            }
+        },
+        "tables": {
+            "type": "array",
+            "defaultValue": [],
+            "metadata": {
+                "description": "Table information that needs to be created in storage account"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "enableHttpsTrafficOnly": {
+            "type": "bool",
+            "metadata": {
+                "description": "Boolean flag which forces HTTPS in order to ensure secure connections"
+            },
+            "defaultValue": true
+        },
+        "minimumTlsVersion": {
+            "type": "string",
+            "defaultValue": "TLS1_2",
+            "allowedValues": [
+                "TLS1_1",
+                "TLS1_2"
+            ]
+        },
+        "storageApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Storage Account"
+            }
+        }
+    },
+    "variables": {
+        "apiVersion": "[parameters('storageApiVersion')]",
+        "identityType": "SystemAssigned",
+        "shareQuota": 50
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Storage/storageAccounts",
+            "apiVersion": "[variables('apiVersion')]",
+            "name": "[parameters('storageAccountName')]",
+            "location": "[parameters('location')]",
+            "kind": "[parameters('kind')]",
+            "sku": {
+                "name": "[parameters('skuName')]",
+                "tier": "[parameters('skuTier')]"
+            },
+            "tags": "[parameters('resourceTags')]",
+            "identity": {
+                "type": "[variables('identityType')]"
+            },
+            "properties": {
+                "supportsHttpsTrafficOnly": "[parameters('enableHttpsTrafficOnly')]",
+                "minimumTlsVersion": "[parameters('minimumTlsVersion')]"
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+            "apiVersion": "[variables('apiVersion')]",
+            "condition": "[greater(length(parameters('containers')), 0)]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('containers')[copyIndex()])]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+            ],
+            "copy": {
+                "name": "storageContainerCopy",
+                "count": "[length(parameters('containers'))]"
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/queueServices/queues",
+            "apiVersion": "[variables('apiVersion')]",
+            "condition": "[greater(length(parameters('queues')), 0)]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('queues')[copyIndex()])]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+            ],
+            "copy": {
+                "name": "storageQueueCopy",
+                "count": "[length(parameters('queues'))]"
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+            "apiVersion": "[variables('apiVersion')]",
+            "condition": "[greater(length(parameters('fileShares')), 0)]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('fileShares')[copyIndex()])]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+            ],
+            "properties": {
+                "shareQuota": "[variables('shareQuota')]"
+            },
+            "copy": {
+                "name": "storageFileShareCopy",
+                "count": "[length(parameters('fileShares'))]"
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/tableServices/tables",
+            "apiVersion": "[variables('apiVersion')]",
+            "condition": "[greater(length(parameters('tables')), 0)]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('tables')[copyIndex()])]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+            ],
+            "copy": {
+                "name": "storageTableCopy",
+                "count": "[length(parameters('tables'))]"
+            }
+        }
+    ],
+    "outputs": {
+        "name": {
+            "type": "string",
+            "value": "[parameters('storageAccountName')]"
+        },
+        "id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+        },
+        "containers": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('containers'))]",
+                "input": {
+                    "id": "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', parameters('storageAccountName'), 'default', parameters('containers')[copyIndex()])]",
+                    "name": "[parameters('containers')[copyIndex()]]"
+                }
+            }
+        },
+        "queues": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('queues'))]",
+                "input": {
+                    "id": "[resourceId('Microsoft.Storage/storageAccounts/queueServices/queues', parameters('storageAccountName'), 'default', parameters('queues')[copyIndex()])]",
+                    "name": "[parameters('queues')[copyIndex()]]"
+                }
+            }
+        },
+        "fileShares": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('fileShares'))]",
+                "input": {
+                    "id": "[resourceId('Microsoft.Storage/storageAccounts/fileServices/shares', parameters('storageAccountName'), 'default', parameters('fileShares')[copyIndex()])]",
+                    "name": "[parameters('fileShares')[copyIndex()]]"
+                }
+            }
+        },
+        "tables": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('tables'))]",
+                "input": {
+                    "id": "[resourceId('Microsoft.Storage/storageAccounts/tableServices/tables', parameters('storageAccountName'), 'default', parameters('tables')[copyIndex()])]",
+                    "name": "[parameters('tables')[copyIndex()]]"
+                }
+            }
+        }
+    }
+}

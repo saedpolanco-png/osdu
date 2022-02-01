@@ -1,0 +1,36 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "roleAssignmentsOsduManagedIdentity": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of role assignments."
+            },
+            "defaultValue": []
+        }
+    },
+    "variables": {
+        "roleAssignmentVersion": "2018-09-01-preview",
+        "deploymentMode": "Incremental"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Authorization/roleAssignments",
+            "apiVersion": "[variables('roleAssignmentVersion')]",
+            "name": "[parameters('roleAssignmentsOsduManagedIdentity')[copyIndex()].name]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "roleDefinitionId": "[parameters('roleAssignmentsOsduManagedIdentity')[copyIndex()].roleDefinitionId]",
+                "principalId": "[parameters('roleAssignmentsOsduManagedIdentity')[copyIndex()].principalId]",
+                "principalType": "ServicePrincipal"
+            },
+            "scope": "[parameters('roleAssignmentsOsduManagedIdentity')[copyIndex()].scope]",
+            "copy": {
+                "name": "roleAssignmentsOsduManagedIdentity",
+                "count": "[length(parameters('roleAssignmentsOsduManagedIdentity'))]"
+            }
+
+        }
+    ]
+}

@@ -1,0 +1,59 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "systemTopics": {
+            "type": "array",
+            "metadata": {
+                "description": "List of topics"
+            },
+            "defaultValue": []
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Region in which Event Grid should be created"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        }
+    },
+    "functions": [],
+    "variables": {
+        "eventGridDomainApiVersion": "2020-04-01-preview"
+    },
+    "resources": [
+        {
+            "name": "[parameters('systemTopics')[copyIndex('topicscopy')].name]",
+            "type": "Microsoft.EventGrid/systemTopics",
+            "apiVersion": "[variables('eventGridDomainApiVersion')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "properties": {
+                "source": "[parameters('systemTopics')[copyIndex('topicscopy')].source]",
+                "topicType": "[parameters('systemTopics')[copyIndex('topicscopy')].topicType]"
+            },
+            "copy": {
+                "name": "topicscopy",
+                "count": "[length(parameters('systemTopics'))]"
+            }
+        }
+    ],
+    "outputs": {
+        "topics": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('systemTopics'))]",
+                "input": {
+                    "key": "[parameters('systemTopics')[copyIndex()].name]",
+                    "value": "[resourceId('Microsoft.EventGrid/systemTopics', parameters('systemTopics')[copyIndex()].name)]"
+                }
+            }
+        }
+    }
+}

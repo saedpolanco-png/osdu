@@ -1,0 +1,361 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the application gateway"
+            },
+            "maxLength": 50,
+            "minLength": 5
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for all resources."
+            }
+        },
+        "appgwSkuName": {
+            "type": "string",
+            "defaultValue": "WAF_v2",
+            "metadata": {
+                "description": "SKU Name of your App Gateway"
+            },
+            "allowedValues": [
+                "Standard_Small",
+                "Standard_Medium",
+                "Standard_Large",
+                "WAF_Medium",
+                "WAF_Large",
+                "Standard_v2",
+                "WAF_v2"
+            ]
+        },
+        "appgwSkuTier": {
+            "type": "string",
+            "defaultValue": "WAF_v2",
+            "metadata": {
+                "description": "SKU Tier of your App Gateway"
+            },
+            "allowedValues": [
+                "Standard",
+                "WAF",
+                "Standard_v2",
+                "WAF_v2"
+            ]
+        },
+        "waf_config_firewall_mode": {
+            "type": "string",
+            "defaultValue": "Detection",
+            "metadata": {
+                "description": "The firewall mode on the waf gateway"
+            },
+            "allowedValues": [
+                "Detection",
+                "Prevention"
+            ]
+        },
+        "min_capacity": {
+            "type": "int",
+            "defaultValue": 10,
+            "metadata": {
+                "description": "Minimum number of instances to run in the App Gateway"
+            }
+        },
+        "max_capacity": {
+            "type": "int",
+            "defaultValue": 20,
+            "metadata": {
+                "description": "Maximum number of instances to run in the App Gateway"
+            }
+        },
+        "vnet_name": {
+            "type": "string",
+            "metadata": {
+                "description": "Virtual Network name that the app gateway will be created in"
+            }
+        },
+        "vnet_subnet_name": {
+            "type": "string",
+            "metadata": {
+                "description": "Subnet name that the app gateway will be created in"
+            }
+        },
+        "ssl_certificate_name": {
+            "type": "string",
+            "metadata": {
+                "description": "The Name of the SSL certificate that is unique within this Application Gateway"
+            }
+        },
+        "keyvault_secret_id": {
+            "type": "string",
+            "metadata": {
+                "description": "Key Vault secret ID holding the ssl certificate used for enabling tls termination"
+            }
+        },
+        "backend_address_pool_ips": {
+            "type": "array",
+            "metadata": {
+                "description": "A list of IP Addresses which should be part of the Backend Address Pool"
+            },
+            "defaultValue": []
+        },
+        "host_name": {
+            "type": "string",
+            "defaultValue": "",
+            "metadata": {
+                "description": "A DNS name whis will use for APPGW backend http setting"
+            }
+        },
+        "ssl_policy_type": {
+            "type": "string",
+            "defaultValue": "Custom",
+            "metadata": {
+                "description": "The Type of the Policy. Possible values are Predefined and Custom"
+            },
+            "allowedValues": [
+                "Predefined",
+                "Custom"
+            ]
+        },
+        "ssl_policy_cipher_suites": {
+            "type": "array",
+            "metadata": {
+                "description": "A List of accepted cipher suites"
+            },
+            "defaultValue": [
+                "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+                "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+            ]
+        },
+        "ssl_policy_min_protocol_version": {
+            "type": "string",
+            "defaultValue": "TLSv1_2",
+            "metadata": {
+                "description": "The minimal TLS version. Possible values are TLSv1_0, TLSv1_1 and TLSv1_2"
+            },
+            "allowedValues": [
+                "TLSv1_0",
+                "TLSv1_1",
+                "TLSv1_2"
+            ]
+        },
+        "gateway_zones": {
+            "type": "array",
+            "metadata": {
+                "description": "A List of Zones for enabling Zone Redundancy"
+            },
+            "defaultValue": null
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "applicationGatewayIdentity": {
+            "type": "string",
+            "metadata": {
+                "description": "Application Gateway Managed Identity Name."
+            }
+        },
+        "applicationGatewayIdentityRgName": {
+            "type": "string",
+            "metadata": {
+                "description": "Application Gateway Managed Identity Resource Group Name."
+            }
+        }
+    },
+    "functions": [],
+    "variables": {
+        "publicIPAddressApiVersion": "2019-11-01",
+        "applicationGatewayApiVersion": "2019-11-01",
+        "public_ip_name": "[concat(parameters('name'), '-ip')]",
+        "gateway_ip_configuration_name": "[concat(parameters('name'), '-config')]",
+        "backend_address_pool_name": "[concat(parameters('name'), '-beap')]",
+        "frontend_port_name": "[concat(parameters('name'), '-feport')]",
+        "frontend_ip_configuration_name": "[concat(parameters('name'), '-feip')]",
+        "backend_http_settings": "[concat(parameters('name'), '-be-htst')]",
+        "listener_name": "[concat(parameters('name'), '-httplstn')]",
+        "request_routing_rule_name": "[concat(parameters('name'), '-rqrt')]"
+    },
+    "resources": [
+        {
+            "name": "[variables('public_ip_name')]",
+            "type": "Microsoft.Network/publicIPAddresses",
+            "apiVersion": "[variables('publicIPAddressApiVersion')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "sku": {
+                "name": "Standard"
+            },
+            "properties": {
+                "publicIPAllocationMethod": "Static",
+                "dnsSettings": {
+                    "domainNameLabel": "[parameters('name')]"
+                }
+            }
+        },
+        {
+            "type": "Microsoft.Network/applicationGateways",
+            "apiVersion": "[variables('applicationGatewayApiVersion')]",
+            "name": "[parameters('name')]",
+            "location": "[parameters('location')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Network/publicIPAddresses', variables('public_ip_name'))]"
+            ],
+            "properties": {
+                "sku": {
+                    "name": "[parameters('appgwSkuName')]",
+                    "tier": "[parameters('appgwSkuTier')]"
+                },
+                "webApplicationFirewallConfiguration": {
+                    "enabled": "[if(or(equals(parameters('appgwSkuTier'),'WAF'),equals(parameters('appgwSkuTier'),'WAF_v2')),bool('true'),bool('false'))]",
+                    "firewallMode": "[parameters('waf_config_firewall_mode')]",
+                    "ruleSetType": "OWASP",
+                    "ruleSetVersion": "3.1"
+                },
+                "autoscaleConfiguration": {
+                    "minCapacity": "[parameters('min_capacity')]",
+                    "maxCapacity": "[parameters('max_capacity')]"
+                },
+                "gatewayIPConfigurations": [
+                    {
+                        "name": "[variables('gateway_ip_configuration_name')]",
+                        "properties": {
+                            "subnet": {
+                                "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnet_name'), parameters('vnet_subnet_name'))]"
+                            }
+                        }
+                    }
+                ],
+                "sslCertificates": [
+                    {
+                        "properties": {
+                            "keyVaultSecretId": "[parameters('keyvault_secret_id')]"
+                        },
+                        "name": "[parameters('ssl_certificate_name')]"
+                    }
+                ],
+                "frontendIPConfigurations": [
+                    {
+                        "name": "[variables('frontend_ip_configuration_name')]",
+                        "properties": {
+                            "PublicIPAddress": {
+                                "id": "[resourceId('Microsoft.Network/publicIPAddresses', variables('public_ip_name'))]"
+                            }
+                        }
+                    }
+                ],
+                "frontendPorts": [
+                    {
+                        "name": "[concat('https-',variables('frontend_port_name'))]",
+                        "properties": {
+                            "Port": 443
+                        }
+                    }
+                ],
+                "backendAddressPools": [
+                    {
+                        "name": "[concat('https-', variables('backend_address_pool_name'))]",
+                        "properties": {
+                            "copy": [
+                                {
+                                    "name": "backendAddresses",
+                                    "count": "[length(parameters('backend_address_pool_ips'))]",
+                                    "input": {
+                                        "ipAddress": "[parameters('backend_address_pool_ips')[copyIndex('backendAddresses')]]"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "backendHttpSettingsCollection": [
+                    {
+                        "name": "[concat('https-', variables('backend_http_settings'))]",
+                        "properties": {
+                            "Port": 443,
+                            "Protocol": "Https",
+                            "CookieBasedAffinity": "Disabled",
+                            "requestTimeout": 300,
+                            "hostName": "[if(equals(length(parameters('host_name')),0), null() , parameters('host_name'))]"
+                        }
+                    }
+                ],
+                "httpListeners": [
+                    {
+                        "name": "[concat('https-', variables('listener_name'))]",
+                        "properties": {
+                            "FrontendIPConfiguration": {
+                                "Id": "[resourceId('Microsoft.Network/applicationGateways/frontendIPConfigurations', parameters('name'), variables('frontend_ip_configuration_name'))]"
+                            },
+                            "FrontendPort": {
+                                "Id": "[resourceId('Microsoft.Network/applicationGateways/frontendPorts', parameters('name'), concat('https-',variables('frontend_port_name')))]"
+                            },
+                            "Protocol": "Https",
+                            "SslCertificate": {
+                                "Id": "[resourceId('Microsoft.Network/applicationGateways/sslCertificates', parameters('name'), parameters('ssl_certificate_name'))]"
+                            }
+                        }
+                    }
+                ],
+                "requestRoutingRules": [
+                    {
+                        "Name": "[concat('https-', variables('request_routing_rule_name'))]",
+                        "properties": {
+                            "RuleType": "Basic",
+                            "httpListener": {
+                                "id": "[resourceId('Microsoft.Network/applicationGateways/httpListeners', parameters('name'), concat('https-', variables('listener_name')))]"
+                            },
+                            "backendAddressPool": {
+                                "id": "[resourceId('Microsoft.Network/applicationGateways/backendAddressPools', parameters('name'), concat('https-', variables('backend_address_pool_name')))]"
+                            },
+                            "backendHttpSettings": {
+                                "id": "[resourceId('Microsoft.Network/applicationGateways/backendHttpSettingsCollection', parameters('name'), concat('https-', variables('backend_http_settings')))]"
+                            }
+                        }
+                    }
+                ],
+                "sslPolicy": {
+                    "policyType": "[parameters('ssl_policy_type')]",
+                    "cipherSuites": "[parameters('ssl_policy_cipher_suites')]",
+                    "minProtocolVersion": "[parameters('ssl_policy_min_protocol_version')]"
+                }
+            },
+            "zones": "[parameters('gateway_zones')]",
+            "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                    "[resourceID(parameters('applicationGatewayIdentityRgName'),'Microsoft.ManagedIdentity/userAssignedIdentities/', parameters('applicationGatewayIdentity'))]": {}
+                }
+            }
+        }
+    ],
+    "outputs": {
+        "name": {
+            "type": "string",
+            "value": "[parameters('name')]"
+        },
+        "id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.Network/applicationGateways', parameters('name'))]"
+        },
+        "ipconfig": {
+            "type": "array",
+            "value": "[reference(resourceId('Microsoft.Network/applicationGateways', parameters('name'))).gatewayIPConfigurations]"
+        },
+        "frontend_ip_configuration": {
+            "type": "array",
+            "value": "[reference(resourceId('Microsoft.Network/applicationGateways', parameters('name'))).frontendIPConfigurations]"
+        },
+        "appgw_public_ip_address": {
+            "type": "string",
+            "value": "[reference(resourceId('Microsoft.Network/publicIPAddresses', variables('public_ip_name'))).ipAddress]"
+        }
+    }
+}

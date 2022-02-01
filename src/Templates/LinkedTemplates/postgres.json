@@ -1,0 +1,193 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "pg_name": {
+            "type": "String"
+        },
+        "administratorLogin": {
+            "type": "string",
+            "minLength": 1,
+            "metadata": {
+                "description": "Database administrator login name"
+            }
+        },
+        "administratorLoginPassword": {
+            "type": "securestring",
+            "minLength": 8,
+            "metadata": {
+                "description": "Database administrator password"
+            }
+        },
+        "postgres_configurations": {
+            "type": "array",
+            "defaultValue": [],
+            "metadata": {
+                "description": "A map with PostgreSQL configurations to enable"
+            }
+        },
+        "postgres_databases": {
+            "type": "array",
+            "defaultValue": [ "airflow" ],
+            "metadata": {
+                "description": "The list of names of the PostgreSQL Database, which needs to be a valid PostgreSQL identifier. Changing this forces a new resource to be created."
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for postgres."
+            }
+        },
+        "backupRetentionDays": {
+            "type": "int",
+            "defaultValue": 7,
+            "metadata": {
+                "description": "Gets or sets backup retention days for the server."
+            }
+        },
+        "geoRedundantBackup": {
+            "type": "string",
+            "defaultValue": "Enabled",
+            "metadata": {
+                "description": "Gets or sets enable Geo-redundant or not for server backup. Possible values include: 'Enabled', 'Disabled'"
+            }
+        },
+        "storageAutogrow": {
+            "type": "string",
+            "defaultValue": "Enabled",
+            "metadata": {
+                "description": "Gets or sets enable Storage Auto Grow. Possible values include: 'Enabled', 'Disabled'"
+            }
+        },
+        "pg_storage_MB": {
+            "type": "int",
+            "defaultValue": 5120,
+            "metadata": {
+                "description": "Gets or sets max storage allowed for a server."
+            }
+        },
+        "skuCapacity": {
+            "type": "int",
+            "defaultValue": 4,
+            "metadata": {
+                "description": "Azure database for PostgreSQL compute capacity in vCores (2,4,8,16,32)"
+            }
+        },
+        "skuName": {
+            "type": "string",
+            "defaultValue": "GP_Gen5_4",
+            "metadata": {
+                "description": "Azure database for PostgreSQL sku name "
+            }
+        },
+        "skuTier": {
+            "type": "string",
+            "defaultValue": "GeneralPurpose",
+            "metadata": {
+                "description": "Azure database for PostgreSQL pricing tier"
+            }
+        },
+        "skuFamily": {
+            "type": "string",
+            "defaultValue": "Gen5",
+            "metadata": {
+                "description": "Azure database for PostgreSQL sku family"
+            }
+        }
+    },
+    "variables": {
+        "pgApiVersion": "2017-12-01",
+        "db_collation": "English_United States.1252",
+        "db_charset": "UTF8"
+
+    },
+    "resources": [
+        {
+            "type": "Microsoft.DBforPostgreSQL/servers",
+            "apiVersion": "[variables('pgApiVersion')]",
+            "name": "[parameters('pg_name')]",
+            "location": "[parameters('location')]",
+            "sku": {
+                "name": "[parameters('skuName')]",
+                "tier": "[parameters('skuTier')]",
+                "family": "[parameters('skuFamily')]",
+                "capacity": "[parameters('skuCapacity')]"
+            },
+            "properties": {
+                "administratorLogin": "[parameters('administratorLogin')]",
+                "administratorLoginPassword": "[parameters('administratorLoginPassword')]",
+                "storageProfile": {
+                    "storageMB": "[parameters('pg_storage_MB')]",
+                    "backupRetentionDays": "[parameters('backupRetentionDays')]",
+                    "geoRedundantBackup": "[parameters('geoRedundantBackup')]",
+                    "storageAutogrow": "[parameters('storageAutogrow')]"
+                },
+                "version": "10.0",
+                "sslEnforcement": "Enabled",
+                "minimalTlsVersion": "TLSEnforcementDisabled",
+                "infrastructureEncryption": "Disabled",
+                "publicNetworkAccess": "Enabled"
+            }
+        },
+        {
+            "type": "Microsoft.DBforPostgreSQL/servers/configurations",
+            "apiVersion": "[variables('pgApiVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.DBforPostgreSQL/servers', parameters('pg_name'))]"
+            ],
+            "name": "[concat(parameters('pg_name'), '/',parameters('postgres_configurations')[copyIndex()].name)]",
+
+            "properties": {
+                "value": "[parameters('postgres_configurations')[copyIndex()].value]",
+                "source": "[parameters('postgres_configurations')[copyIndex()].source]"
+            },
+            "copy": {
+                "name": "serverConfigCopy",
+                "count": "[length(parameters('postgres_configurations'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DBforPostgreSQL/servers/databases",
+            "apiVersion": "[variables('pgApiVersion')]",
+            "name": "[concat(parameters('pg_name'), '/',parameters('postgres_databases')[copyIndex()])]",
+            "dependsOn": [
+                "[resourceId('Microsoft.DBforPostgreSQL/servers', parameters('pg_name'))]"
+            ],
+            "properties": {
+                "charset": "[variables('db_charset')]",
+                "collation": "[variables('db_collation')]"
+            },
+            "copy": {
+                "name": "serverDatabasesCopy",
+                "count": "[length(parameters('postgres_databases'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DBforPostgreSQL/servers/firewallRules",
+            "apiVersion": "[variables('pgApiVersion')]",
+            "name": "[concat(parameters('pg_name'), '/firewall-0')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.DBforPostgreSQL/servers', parameters('pg_name'))]"
+            ],
+            "properties": {
+                "startIpAddress": "0.0.0.0",
+                "endIpAddress": "0.0.0.0"
+            }
+        }
+    ],
+    "outputs": {
+        "serverName": {
+            "type": "string",
+            "value": "[parameters('pg_name')]"
+        },
+        "server_fqdn": {
+            "type": "string",
+            "value": "[reference(resourceId('Microsoft.DBforPostgreSQL/servers', parameters('pg_name'))).fullyQualifiedDomainName]"
+        },
+        "server_id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.DBforPostgreSQL/servers', parameters('pg_name'))]"
+        }
+    }
+}

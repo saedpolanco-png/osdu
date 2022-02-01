@@ -1,0 +1,161 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of the Service Bus (globally unique name)"
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Region in which Service Bus should be created"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "skuName": {
+            "type": "string",
+            "defaultValue": "Standard",
+            "metadata": {
+                "description": "The SKU of the namespace."
+            },
+            "allowedValues": [
+                "Basic",
+                "Standard",
+                "Premium"
+            ]
+        },
+        "capacity": {
+            "type": "int",
+            "defaultValue": 0,
+            "metadata": {
+                "description": "The number of message units"
+            }
+        },
+        "topics": {
+            "type": "array",
+            "metadata": {
+                "description": "List of topics"
+            },
+            "defaultValue": []
+        },
+        "subscriptions": {
+            "type": "array",
+            "metadata": {
+                "description": "List of topic subscriptions"
+            },
+            "defaultValue": []
+        },
+        "queues": {
+            "type": "array",
+            "metadata": {
+                "description": "List of queues"
+            },
+            "defaultValue": []
+        },
+        "serviceBusApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Service Bus"
+            }
+        }
+    },
+    "variables": {
+        "serviceBusApiVersion": "[parameters('serviceBusApiVersion')]"
+    },
+    "resources": [
+        {
+            "name": "[parameters('name')]",
+            "type": "Microsoft.ServiceBus/namespaces",
+            "apiVersion": "[variables('serviceBusApiVersion')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "sku": {
+                "name": "[parameters('skuName')]",
+                "capacity": "[parameters('capacity')]"
+            }
+        },
+        {
+            "name": "[concat(parameters('name'), '/', parameters('topics')[copyIndex('topicscopy')].name)]",
+            "type": "Microsoft.ServiceBus/namespaces/topics",
+            "apiVersion": "2017-04-01",
+            "location": "[parameters('location')]",
+            "properties": {
+                "enablePartitioning": "[parameters('topics')[copyIndex('topicscopy')].enablePartitioning]"
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.ServiceBus/namespaces', parameters('name'))]"
+            ],
+            "copy": {
+                "name": "topicscopy",
+                "count": "[length(parameters('topics'))]"
+            }
+        },
+        {
+            "name": "[concat(parameters('name'), '/', parameters('queues')[copyIndex('queuescopy')].name)]",
+            "type": "Microsoft.ServiceBus/namespaces/queues",
+            "apiVersion": "2021-06-01-preview",
+            "location": "[parameters('location')]",
+            "properties": {
+                "enablePartitioning": "[parameters('queues')[copyIndex('queuescopy')].enablePartitioning]",
+                "deadLetteringOnMessageExpiration": "[parameters('queues')[copyIndex('queuescopy')].deadLetteringOnMessageExpiration]",
+                "maxDeliveryCount": "[parameters('queues')[copyIndex('queuescopy')].maxDeliveryCount]",
+                "lockDuration": "[parameters('queues')[copyIndex('queuescopy')].lockDuration]"
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.ServiceBus/namespaces', parameters('name'))]"
+            ],
+            "copy": {
+                "name": "queuescopy",
+                "count": "[length(parameters('queues'))]"
+            }
+        },
+        {
+            "name": "[concat(parameters('name'), '/', parameters('subscriptions')[copyIndex('subscriptionscopy')].topic, '/', parameters('subscriptions')[copyIndex('subscriptionscopy')].name)]",
+            "type": "Microsoft.ServiceBus/namespaces/topics/subscriptions",
+            "apiVersion": "2017-04-01",
+            "location": "[parameters('location')]",
+            "properties": {
+                "lockDuration": "[parameters('subscriptions')[copyIndex('subscriptionscopy')].lockDuration]",
+                "maxDeliveryCount": "[parameters('subscriptions')[copyIndex('subscriptionscopy')].maxDeliveryCount]",
+                "forwardTo": "[if(equals(length(parameters('subscriptions')[copyIndex('subscriptionscopy')].forwardTo), 0), json('null'), parameters('subscriptions')[copyIndex('subscriptionscopy')].forwardTo)]"
+            },
+            "dependsOn": [
+                "[resourceId('Microsoft.ServiceBus/namespaces', parameters('name'))]",
+                "[resourceId('Microsoft.ServiceBus/namespaces/topics', parameters('name'), parameters('subscriptions')[copyIndex('subscriptionscopy')].topic)]"
+            ],
+            "copy": {
+                "name": "subscriptionscopy",
+                "count": "[length(parameters('subscriptions'))]"
+            }
+        }
+    ],
+    "outputs": {
+        "name": {
+            "type": "string",
+            "value": "[parameters('name')]"
+        },
+        "id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.ServiceBus/namespaces', parameters('name'))]"
+        },
+        "topicsmap": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('topics'))]",
+                "input": {
+                    "key": "[parameters('topics')[copyIndex()].name]",
+                    "value": "[resourceId('Microsoft.ServiceBus/namespaces/topics', parameters('name'), parameters('topics')[copyIndex()].name)]"
+                }
+            }
+        }
+    }
+}

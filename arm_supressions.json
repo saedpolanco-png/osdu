@@ -1,0 +1,60 @@
+{
+    "global_supressions": [
+        "Api versions must be a fixed date",
+        "apiVersions Should Be Recent",
+        "Template Should Not Contain Blanks"
+    ],
+    "local_supressions": [
+        {
+            "file": "InfrastructureProvisioning\\src\\Templates\\PreRequisitesTemplate.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded"
+            ]
+        },
+        {
+            "file": "InfrastructureProvisioning\\src\\Templates\\DataPartitionTemplate.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded",
+                "Template Should Not Contain Blanks"
+            ]
+        },
+        {
+            "file": "ComputeTemplate.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded",
+                "Template Should Not Contain Blanks",
+                "DeploymentTemplate Must Not Contain Hardcoded Uri",
+                "IDs Should Be Derived From ResourceIDs"
+            ]
+        },
+        {
+            "file": "InfrastructureProvisioning\\src\\Templates\\ComputeKVTemplate.json",
+            "supressions": [
+                "DeploymentTemplate Must Not Contain Hardcoded Uri"
+            ]
+        },
+        {
+            "file": "OneBoxScripts\\OneClick\\arm_template_storageAccount.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded",
+                "Template Should Not Contain Blanks"
+            ],
+            "comments": "Location defaults to resource group location; field mandated by ARM, but not required for delpoyment."
+        },
+        {
+            "file": "OneBoxScripts\\OneClick\\arm_template_keyVault.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded"
+            ],
+            "comments": "Location defaults to resource group location"
+        },
+        {
+            "file": "OneBoxScripts\\OneClick\\arm_template_cosmosDb.json",
+            "supressions": [
+                "Location Should Not Be Hardcoded",
+                "IDs Should Be Derived From ResourceIDs"
+            ],
+            "comments": "Location defaults to resource group location; Container IDs required by schema"
+        }
+    ]
+}

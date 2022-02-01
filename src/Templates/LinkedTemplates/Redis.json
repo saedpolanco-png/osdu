@@ -1,0 +1,203 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "redisCacheName": {
+      "type": "string",
+      "metadata": {
+        "description": "The list of Redis Names and the differenciation properties."
+      }
+    },
+    "redisCacheAvailabilityZones": {
+      "type": "array",
+      "metadata": {
+        "description": "The list of Redis Cache Availability Zones"
+      },
+      "defaultValue": []
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Location for all resources."
+      }
+    },
+    "maxClients": {
+      "type": "int",
+      "defaultValue": 1000,
+      "metadata": {
+        "description": "max clients."
+      }
+    },
+    "resourceTags": {
+      "type": "object",
+      "metadata": {
+        "description": "Map of tags to apply to taggable resources"
+      },
+      "defaultValue": {}
+    },
+    "maxmemoryDelta": {
+      "type": "int",
+      "defaultValue": 50,
+      "metadata": {
+        "description": "maxmemoryDelta"
+      }
+    },
+    "redisCacheSKU": {
+      "type": "string",
+      "defaultValue": "Standard",
+      "allowedValues": [
+        "Basic",
+        "Standard",
+        "Premium"
+      ],
+      "metadata": {
+        "description": "Specify the pricing tier of the new Azure Redis Cache."
+      }
+    },
+    "redisCacheFamily": {
+      "type": "string",
+      "defaultValue": "C",
+      "allowedValues": [
+        "C",
+        "P"
+      ],
+      "metadata": {
+        "description": "Specify the family for the sku. C = Basic/Standard, P = Premium."
+      }
+    },
+    "redisCacheCapacity": {
+      "type": "int",
+      "defaultValue": 1,
+      "allowedValues": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "metadata": {
+        "description": "Specify the size of the new Azure Redis Cache instance. Valid values: for C (Basic/Standard) family (0, 1, 2, 3, 4, 5, 6), for P (Premium) family (1, 2, 3, 4)"
+      }
+    },
+
+    "maintenanceWindow": {
+      "type": "string",
+      "defaultValue": "PT5H",
+      "metadata": {
+        "description": "Timespan specifying how much time cache patching can take."
+      }
+    },
+    "dayOfWeek": {
+      "type": "String",
+      "defaultValue": "Saturday",
+      "allowedValues": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+        "Everyday",
+        "Weekend"
+      ],
+      "metadata": {
+        "description": "Day of the week when a cache can be patched."
+      }
+    },
+    "startHour": {
+      "type": "int",
+      "defaultValue": 11,
+      "metadata": {
+        "description": "start hour for patching."
+      }
+    },
+    "redisApiVersion": {
+      "type": "string",
+      "metadata": {
+        "description": "API Version of Redis"
+      }
+    }
+  },
+  "variables": {
+    "minimumTlsVersion": "1.2",
+    "maxFragmentationmemory": "50",
+    "maxMemoryPolicy": "volatile-lru",
+    "maxMemoryReserved": "50",
+    "redisApiVersion": "[parameters('redisApiVersion')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Cache/Redis",
+      "apiVersion": "[variables('redisApiVersion')]",
+      "name": "[parameters('redisCacheName')]",
+      "location": "[parameters('location')]",
+      "zones": "[if(equals(length(parameters('redisCacheAvailabilityZones')), 0), json('null'), parameters('redisCacheAvailabilityZones'))]",
+      "tags": "[parameters('resourceTags')]",
+      "properties": {
+        "redisVersion": "4",
+        "sku": {
+          "capacity": "[parameters('redisCacheCapacity')]",
+          "family": "[parameters('redisCacheFamily')]",
+          "name": "[parameters('redisCacheSKU')]"
+        },
+        "enableNonSslPort": false,
+        "minimumTlsVersion": "[variables('minimumTlsVersion')]",
+        "publicNetworkAccess": "Enabled",
+        "redisConfiguration": {
+          "maxfragmentationmemory-reserved": "[variables('maxFragmentationMemory')]",
+          "maxmemory-policy": "[variables('maxMemoryPolicy')]",
+          "maxmemory-reserved": "[variables('maxMemoryReserved')]",
+          "maxclients": "[parameters('maxClients')]",
+          "maxmemory-delta": "[parameters('maxmemoryDelta')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Cache/Redis/patchSchedules",
+      "apiVersion": "[variables('redisApiVersion')]",
+      "name": "[concat(parameters('redisCacheName'), '/default')]",
+      "location": "[parameters('location')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))]"
+      ],
+      "properties": {
+        "scheduleEntries": [
+          {
+            "dayOfWeek": "[parameters('dayOfWeek')]",
+            "startHourUtc": "[parameters('startHour')]",
+            "maintenanceWindow": "[parameters('maintenanceWindow')]"
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": {
+    "id": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))]"
+    },
+    "name": {
+      "type": "string",
+      "value": "[parameters('redisCacheName')]"
+    },
+    "max_clients": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))).redisConfiguration.maxclients]"
+    },
+    "maximum_cache_capacity": {
+      "type": "int",
+      "value": "[reference(resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))).sku.capacity]"
+    },
+    "hostname": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))).hostname]"
+    },
+    "ssl_port": {
+      "type": "int",
+      "value": "[reference(resourceId('Microsoft.Cache/Redis', parameters('redisCacheName'))).sslPort]"
+    }
+  }
+}

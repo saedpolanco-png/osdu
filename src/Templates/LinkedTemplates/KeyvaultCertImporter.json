@@ -1,0 +1,96 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Azure location where the key vault should be created."
+            }
+        },
+        "keyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault."
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Azure location where the key vault should be created."
+            }
+        },
+        "certificateName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the certificate name"
+            }
+        },
+        "certificateContent": {
+            "type": "string",
+            "metadata": {
+                "description": "Certificate content"
+            }
+        },
+        "identityResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Resource ID of the user-assigned managed identity."
+            }
+        },
+        "utcValue": {
+            "type": "string",
+            "defaultValue": "[utcNow()]"
+        }
+    },
+    "variables": {
+        "deploymentScriptVersion": "2020-10-01",
+        "identityType": "UserAssigned",
+        "deploymentScriptKind": "AzurePowerShell",
+        "azPowerShellVersion": "6.3",
+        "timeout": "PT30M"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Resources/deploymentScripts",
+            "apiVersion": "[variables('deploymentScriptVersion')]",
+            "name": "[parameters('name')]",
+            "location": "[parameters('location')]",
+            "identity": {
+                "type": "[variables('identityType')]",
+                "userAssignedIdentities": {
+                    "[parameters('identityResourceId')]": {}
+                }
+            },
+            "kind": "[variables('deploymentScriptKind')]",
+            "properties": {
+                "forceUpdateTag": "[parameters('utcValue')]",
+                "azPowerShellVersion": "[variables('azPowerShellVersion')]",
+                "timeout": "[variables('timeout')]",
+                "arguments": "[format(' -vaultName {0} -certificateName {1} -certificateContent {2}', parameters('keyVaultName'), parameters('certificateName'), parameters('certificateContent'))]",
+                "scriptContent": "
+                param(
+                    [string] [Parameter(Mandatory=$true)] $vaultName,
+                    [string] [Parameter(Mandatory=$true)] $certificateName,
+                    [string] [Parameter(Mandatory=$true)] $certificateContent
+                );
+				
+				$DeploymentScriptOutputs = @{};
+
+                Import-AzKeyVaultCertificate -VaultName $vaultName -Name $certificateName -CertificateString $certificateContent
+				
+				$newCert = Get-AzKeyVaultCertificate -VaultName $vaultName -Name $certificateName;
+				$DeploymentScriptOutputs['cert'] = $newCert;
+                ",
+                "cleanupPreference": "OnSuccess",
+                "retentionInterval": "P1D"
+            }
+        }
+    ],
+    "outputs": {
+        "certificate": {
+            "value": "[reference(parameters('name')).outputs.cert]",
+            "type": "object"
+        }
+    }
+}

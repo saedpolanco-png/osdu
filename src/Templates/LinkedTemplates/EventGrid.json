@@ -1,0 +1,121 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of the Event Grid (globally unique name)"
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Region in which Event Grid should be created"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "topics": {
+            "type": "array",
+            "metadata": {
+                "description": "List of topics"
+            },
+            "defaultValue": []
+        },
+        "eventgridTopicApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Event Grid Topic"
+            }
+        },
+        "sbSubscriptions": {
+            "type": "array",
+            "metadata": {
+                "description": "Service Bus Topics' subscription to Event Grid"
+            }
+        },
+        "serviceBusName": {
+            "type": "string",
+            "metadata": {
+                "description": "Service Bus Name"
+            },
+            "defaultValue": ""
+        }
+    },
+    "functions": [],
+    "variables": {
+        "eventGridTopicApiVersion": "[parameters('eventgridTopicApiVersion')]"
+    },
+    "resources": [
+        {
+            "name": "[parameters('name')]",
+            "type": "Microsoft.EventGrid/domains",
+            "apiVersion": "2020-06-01",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]"
+        },
+        {
+            "name": "[parameters('topics')[copyIndex('topicscopy')].name]",
+            "type": "Microsoft.EventGrid/topics",
+            "apiVersion": "[variables('eventGridTopicApiVersion')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "copy": {
+                "name": "topicscopy",
+                "count": "[length(parameters('topics'))]"
+            }
+        },
+        {
+            "scope": "[concat('Microsoft.EventGrid/topics/', parameters('sbSubscriptions')[copyIndex('subscriptionscopy')].egtopicname)]",
+            "type": "Microsoft.EventGrid/eventSubscriptions",
+            "name": "[parameters('sbSubscriptions')[copyIndex('subscriptionscopy')].name]",
+            "apiVersion": "2020-06-01",
+            "location": "[parameters('location')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.EventGrid/topics', parameters('sbSubscriptions')[copyIndex('subscriptionscopy')].egtopicname)]"
+            ],
+            "properties": {
+                "destination": {
+                    "endpointType": "ServiceBusTopic",
+                    "properties": {
+                        "resourceId": "[resourceId('Microsoft.ServiceBus/namespaces/topics', parameters('serviceBusName'),  parameters('sbSubscriptions')[copyIndex('subscriptionscopy')].sbtopicname)]"
+                    }
+                },
+                "eventDeliverySchema": "EventGridSchema",
+                "filter": {
+                    "isSubjectCaseSensitive": false
+                }
+            },
+            "copy": {
+                "name": "subscriptionscopy",
+                "count": "[length(parameters('sbSubscriptions'))]"
+            }
+        }
+    ],
+    "outputs": {
+        "name": {
+            "type": "string",
+            "value": "[parameters('name')]"
+        },
+        "id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.EventGrid/domains', parameters('name'))]"
+        },
+        "topics": {
+            "type": "array",
+            "copy": {
+                "count": "[length(parameters('topics'))]",
+                "input": {
+                    "key": "[parameters('topics')[copyIndex()].name]",
+                    "value": "[resourceId('Microsoft.EventGrid/topics', parameters('topics')[copyIndex()].name)]"
+                }
+            }
+        }
+    }
+}
