@@ -1,0 +1,112 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of the Log Analytics workspace."
+            }
+        },
+        "sku": {
+            "type": "string",
+            "allowedValues": [
+                "PerGB2018",
+                "Free",
+                "Standalone",
+                "PerNode",
+                "Standard",
+                "Premium"
+            ],
+            "defaultValue": "PerGB2018",
+            "metadata": {
+                "description": "Pricing tier: PerGB2018 or legacy tiers (Free, Standalone, PerNode, Standard or Premium) which are not available to all customers."
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the location for the workspace"
+            }
+        },
+        "retentionInDays": {
+            "type": "int",
+            "defaultValue": 30,
+            "metadata": {
+                "description": "Number of days to retain data."
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources."
+            },
+            "defaultValue": {}
+        },
+        "solutions": {
+            "type": "array",
+            "metadata": {
+                "description": "A list of solutions to add to the workspace"
+            },
+            "defaultValue": []
+        },
+        "logAnalyticsApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Log Analytics"
+            }
+        }
+    },
+    "variables": {
+        "logAnalyticsApiVersion": "[parameters('logAnalyticsApiVersion')]",
+        "solutionsVersion": "2015-11-01-preview"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.OperationalInsights/workspaces",
+            "name": "[parameters('name')]",
+            "apiVersion": "[variables('logAnalyticsApiVersion')]",
+            "location": "[parameters('location')]",
+            "properties": {
+                "sku": {
+                    "name": "[parameters('sku')]"
+                },
+                "retentionInDays": "[parameters('retentionInDays')]"
+            },
+            "tags": "[parameters('resourceTags')]"
+        },
+        {
+            "type": "Microsoft.OperationsManagement/solutions",
+            "name": "[concat(parameters('solutions')[copyIndex('solutionscopy')].solutionName, '(', parameters('name'), ')')]",
+            "apiVersion": "[variables('solutionsVersion')]",
+            "location": "[parameters('location')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))]"
+            ],
+            "properties": {
+                "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))]"
+            },
+            "plan": {
+                "name": "[concat(parameters('solutions')[copyIndex('solutionscopy')].solutionName, '(', parameters('name'), ')')]",
+                "product": "[parameters('solutions')[copyIndex('solutionscopy')].product]",
+                "publisher": "[parameters('solutions')[copyIndex('solutionscopy')].publisher]",
+                "promotionCode": ""
+            },
+            "copy": {
+                "name": "solutionscopy",
+                "count": "[length(parameters('solutions'))]"
+            }
+
+        }
+    ],
+    "outputs": {
+        "name": {
+            "type": "string",
+            "value": "[parameters('name')]"
+        },
+        "id": {
+            "type": "string",
+            "value": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))).customerId]"
+        }
+    }
+}

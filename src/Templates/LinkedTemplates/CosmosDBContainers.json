@@ -1,0 +1,85 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "name": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Cosmos DB"
+            },
+            "maxLength": 50,
+            "minLength": 5
+        },
+        "databases": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of Cosmos DB SQL Databases"
+            },
+            "defaultValue": []
+        },
+        "sqlCollections": {
+            "type": "array",
+            "metadata": {
+                "description": "The list of cosmos collection names to create"
+            },
+            "defaultValue": []
+        }
+    },
+    "variables": {
+    },
+    "resources": [
+        {
+            "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases",
+            "name": "[concat(parameters('name'), '/', parameters('databases')[copyIndex('databasescopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "properties": {
+                "resource": {
+                    "id": "[parameters('databases')[copyIndex('databasescopy')].name]"
+                },
+                "options": {
+                    "autoscaleSettings": {
+                        "maxThroughput": "[parameters('databases')[copyIndex('databasescopy')].throughput]"
+                    }
+                }
+            },
+            "copy": {
+                "name": "databasescopy",
+                "count": "[length(parameters('databases'))]"
+            }
+        },
+        {
+            "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers",
+            "name": "[concat(parameters('name'), '/', parameters('sqlCollections')[copyIndex('collectionscopy')].databaseName, '/', parameters('sqlCollections')[copyIndex('collectionscopy')].name)]",
+            "apiVersion": "2021-04-15",
+            "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', parameters('name'), parameters('sqlCollections')[copyIndex('collectionscopy')].databaseName)]"
+            ],
+            "properties": {
+                "resource": {
+                    "id": "[parameters('sqlCollections')[copyIndex('collectionscopy')].name]",
+                    "partitionKey": {
+                        "paths": [
+                            "[parameters('sqlCollections')[copyIndex('collectionscopy')].partitionKeyPath]"
+                        ],
+                        "kind": "hash",
+                        "version": 2
+                    }
+                },
+                "options": "[if(contains(parameters('sqlCollections')[copyIndex('collectionscopy')], 'throughput'), 
+                createObject('autoscaleSettings', createObject('maxThroughput', parameters('sqlCollections')[copyIndex('collectionscopy')].throughput)),
+                createObject())]"
+            },
+            "copy": {
+                "name": "collectionscopy",
+                "count": "[length(parameters('sqlCollections'))]"
+            }
+        }
+        
+    ],
+    "outputs": {
+
+    },
+    "metadata": {
+        "description": "Template used to create a sql databases and the containers inside those databases."
+    }
+}

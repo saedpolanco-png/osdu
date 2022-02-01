@@ -1,0 +1,75 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "appInsightsName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of Application Insights resource."
+            }
+        },
+        "appInsightsApplicationType": {
+            "type": "string",
+            "metadata": {
+                "description": "Type of app you are deploying."
+            },
+            "defaultValue": "other"
+        },
+        "appInsightsKind": {
+            "type": "string",
+            "metadata": {
+                "description": "The kind of application that this component refers to."
+            },
+            "defaultValue": "other"
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for all resources."
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources."
+            },
+            "defaultValue": {}
+        },
+        "appInsightsApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of App Insights"
+            }
+        }
+    },
+    "variables": {
+        "appInsightsApiVersion": "[parameters('appInsightsApiVersion')]"
+    },
+    "resources": [
+        {
+            "name": "[parameters('appInsightsName')]",
+            "type": "microsoft.insights/components",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "apiVersion": "[variables('appInsightsApiVersion')]",
+            "kind": "[parameters('appInsightsKind')]",
+            "properties": {
+                "Application_Type": "[parameters('appInsightsApplicationType')]"
+            }
+        }
+    ],
+    "outputs": {
+        "appInsightsAppId": {
+            "type": "string",
+            "value": "[reference(resourceId('microsoft.insights/components', parameters('appInsightsName'))).ApplicationId]"
+        },
+        "appInsightsInstrumentationKey": {
+            "type": "string",
+            "value": "[reference(resourceId('microsoft.insights/components', parameters('appInsightsName'))).InstrumentationKey]"
+        },
+        "appInsightsName": {
+            "type": "string",
+            "value": "[reference(resourceId('microsoft.insights/components', parameters('appInsightsName'))).Name]"
+        }
+    }
+}

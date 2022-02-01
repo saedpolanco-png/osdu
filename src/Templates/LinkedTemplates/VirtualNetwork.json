@@ -1,0 +1,237 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "vnet_name": {
+            "type": "String",
+            "metadata": {
+                "description": "The name of the vnet"
+            },
+            "maxLength": 50,
+            "minLength": 5
+
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "data_subnet_name": {
+            "type": "String",
+            "metadata": {
+                "description": "The name of the subnet 1"
+            }
+        },
+        "aks_subnet_name": {
+            "type": "String",
+            "metadata": {
+                "description": "The name of the subnet 2"
+            }
+        },
+        "vnetAddressPrefix": {
+            "type": "string",
+            "defaultValue": "10.10.0.0/16",
+            "metadata": {
+                "description": "VNET Address prefix"
+            }
+        },
+        "data_subnet_prefix": {
+            "type": "string",
+            "defaultValue": "10.10.16.0/24",
+            "metadata": {
+                "description": "Subnet 1 Prefix"
+            }
+        },
+        "aks_subnet_prefix": {
+            "type": "string",
+            "defaultValue": "10.10.0.0/20",
+            "metadata": {
+                "description": "Subnet 2 Prefix"
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location for all resources."
+            }
+        }
+    },
+    "variables": {
+        "vnetApiVersion": "2020-11-01", // This is the latest GA version. 
+        "nsgApiVersion": "2020-07-01",
+        "data-nsg": "[concat(parameters('data_subnet_name'), '-NSG')]",
+        "aks-nsg": "[concat(parameters('aks_subnet_name'), '-NSG')]",
+        // Locations to check
+        "serviceEndPointsVnet": [
+            {
+                "service": "Microsoft.Storage",
+                "locations": [
+                    "[parameters('location')]"
+                ]
+            },
+            {
+                "service": "Microsoft.Sql",
+                "locations": [
+                    "[parameters('location')]"
+                ]
+            },
+            {
+                "service": "Microsoft.AzureCosmosDB",
+                "locations": [
+                    "*"
+                ]
+            },
+            {
+                "service": "Microsoft.KeyVault",
+                "locations": [
+                    "*"
+                ]
+            },
+            {
+                "service": "Microsoft.ServiceBus",
+                "locations": [
+                    "*"
+                ]
+            },
+            {
+                "service": "Microsoft.EventHub",
+                "locations": [
+                    "*"
+                ]
+            }
+        ]
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Network/virtualNetworks",
+            "apiVersion": "[variables('vnetApiVersion')]",
+            "name": "[parameters('vnet_name')]",
+            "location": "[parameters('location')]",
+            "tags": "[parameters('resourceTags')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Network/networkSecurityGroups', variables('data-nsg'))]",
+                "[resourceId('Microsoft.Network/networkSecurityGroups', variables('aks-nsg'))]"
+            ],
+            "properties": {
+
+                "addressSpace": {
+                    "addressPrefixes": [
+                        "[parameters('vnetAddressPrefix')]"
+                    ]
+                },
+                "dhcpOptions": {
+                    "dnsServers": []
+                },
+                "virtualNetworkPeerings": [],
+                "enableDdosProtection": false,
+                "subnets": [
+                    {
+                        "name": "[parameters('data_subnet_name')]",
+                        "properties": {
+                            "addressPrefix": "[parameters('data_subnet_prefix')]",
+                            "serviceEndpoints": [],
+                            "delegations": [],
+                            "privateEndpointNetworkPolicies": "Enabled",
+                            "privateLinkServiceNetworkPolicies": "Enabled",
+                            "networkSecurityGroup": {
+                                "id": "[resourceId('Microsoft.Network/networkSecurityGroups', variables('data-nsg'))]"
+                            }
+                        }
+                    },
+                    {
+                        "name": "[parameters('aks_subnet_name')]",
+                        "properties": {
+                            "addressPrefix": "[parameters('aks_subnet_prefix')]",
+                            "serviceEndpoints": "[variables('serviceEndPointsVnet')]",
+                            "delegations": [],
+                            "privateEndpointNetworkPolicies": "Enabled",
+                            "privateLinkServiceNetworkPolicies": "Enabled",
+                            "networkSecurityGroup": {
+                                "id": "[resourceId('Microsoft.Network/networkSecurityGroups', variables('aks-nsg'))]"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "[variables('data-nsg')]",
+            "type": "Microsoft.Network/networkSecurityGroups",
+            "apiVersion": "[variables('nsgApiVersion')]",
+            "location": "[parameters('location')]",
+            "properties": {
+                "securityRules": [
+                    {
+                        "name": "GatewayManagerAll",
+                        "properties": {
+                            "protocol": "*",
+                            "sourcePortRange": "*",
+                            "destinationPortRange": "*",
+                            "sourceAddressPrefix": "GatewayManager",
+                            "destinationAddressPrefix": "*",
+                            "access": "Allow",
+                            "priority": 100,
+                            "direction": "Inbound"
+                        }
+                    },
+                    {
+                        "name": "Port_443",
+                        "properties": {
+                            "protocol": "TCP",
+                            "sourcePortRange": "*",
+                            "destinationPortRange": "443",
+                            "sourceAddressPrefix": "*",
+                            "destinationAddressPrefix": "*",
+                            "access": "Allow",
+                            "priority": 119,
+                            "direction": "Inbound"
+                        }
+                    },
+                    {
+                        "name": "Port_80",
+                        "properties": {
+                            "protocol": "TCP",
+                            "sourcePortRange": "*",
+                            "destinationPortRange": "80",
+                            "sourceAddressPrefix": "*",
+                            "destinationAddressPrefix": "*",
+                            "access": "Allow",
+                            "priority": 120,
+                            "direction": "Inbound"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "[variables('aks-nsg')]",
+            "type": "Microsoft.Network/networkSecurityGroups",
+            "apiVersion": "[variables('nsgApiVersion')]",
+            "location": "[parameters('location')]",
+            "properties": {
+                "securityRules": []
+            }
+        }
+    ],
+    "outputs": {
+        "id": {
+            "type": "string",
+            "value": "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnet_name'))]"
+        },
+        "name": {
+            "type": "string",
+            "value": "[parameters('vnet_name')]"
+        },
+        "subnets": {
+            "type": "array",
+            "value": "[reference(resourceId('Microsoft.Network/virtualNetworks', parameters('vnet_name'))).subnets]"
+        },
+        "vNetAddressSpace": {
+            "type": "string",
+            "value": "[reference(resourceId('Microsoft.Network/virtualNetworks', parameters('vnet_name'))).addressSpace.addressPrefixes[0]]"
+        }
+    }
+
+}
