@@ -1,0 +1,376 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"cosmosDbResourceId": {
+			"type": "string",
+			"metadata": {
+				"description": "Cosmos Db Resource Id"
+			}
+		},
+		"computeResourceGroup": {
+			"type": "string",
+			"metadata": {
+				"description": "computeResourceGroup"
+			}
+		},
+		"ingestStorageAccountResourceId": {
+			"type": "string",
+			"metadata": {
+				"description": "Ingestion storage account Resource Id"
+			}
+		},
+		"ingestStorageAccountName": {
+			"type": "string",
+			"metadata": {
+				"description": "Ingestion storage account name"
+			}
+		},
+		"sdmsStorageAccountResourceId": {
+			"type": "string",
+			"metadata": {
+				"description": "sdms storage account Resource Id"
+			}
+		},
+		"sdmsStorageAccountName": {
+			"type": "string",
+			"metadata": {
+				"description": "sdms storage account name"
+			}
+		},
+		"storageAccountResourceId": {
+			"type": "string",
+			"metadata": {
+				"description": " storage account respurce id"
+			}
+		},
+		"storageAccountName": {
+			"type": "string",
+			"metadata": {
+				"description": " storage account name"
+			}
+		},
+		"serviceBusresourceId": {
+			"type": "string",
+			"metadata": {
+				"description": " service bus resource id"
+			}
+		},
+		"keyvaultName": {
+			"type": "string",
+			"metadata": {
+				"description": "compute Keyvault in which all these secrets are saved"
+			}
+		},
+		"dataPartitionId": {
+			"type": "string",
+			"metadata": {
+				"description": "Data partition Id of the resources for which secrets are being saved"
+			}
+		},
+		"sbNamespace": {
+			"type": "string",
+			"metadata": {
+				"description": "Servicebus namespace"
+			}
+		},
+		"eventGridTopics": {
+			"type": "array",
+			"metadata": {
+				"description": "event grid topics"
+			}
+		},
+		"eventgridResourceGropuName": {
+			"type": "string",
+			"defaultValue": "[resourceGroup().name]",
+			"metadata": {
+				"description": "Eventgrid resource group name"
+			}
+		},
+		"storageApiVersion": {
+			"type": "string",
+			"metadata": {
+				"description": "API Version of Storage Account"
+			}
+		},
+		"cosmosDbApiVersion": {
+			"type": "string",
+			"metadata": {
+				"description": "API Version of Cosmos DB"
+			}
+		},
+		"serviceBusApiVersion": {
+			"type": "string",
+			"metadata": {
+				"description": "API Version of Service Bus"
+			}
+		},
+		"eventgridTopicApiVersion": {
+			"type": "string",
+			"metadata": {
+				"description": "API Version of Event Grid Topic"
+			}
+		},
+		"elasticPassword": {
+			"type": "string",
+			"metadata": {
+				"description": "Elastic Password"
+			}
+		},
+		"elasticSslEnabled": {
+			"type": "string",
+			"metadata": {
+				"description": "Elastic SSL Enabled or Not"
+			}
+		},
+		"elasticUsername": {
+			"type": "string",
+			"metadata": {
+				"description": "Elastic Username"
+			}
+		},
+		"elasticEndpoint": {
+			"type": "string",
+			"metadata": {
+				"description": "Elastic endpoint"
+			}
+		},
+		"keyName": {
+			"type": "string",
+			"metadata": {
+				"description": "Key for Register Service"
+			}
+		}
+	},
+	"variables": {
+		"apiVersion": "2019-09-01"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('dataPartitionId'), '-nestedTemplate')]",
+			"type": "Microsoft.Resources/deployments",
+			"apiVersion": "2021-04-01",
+			"resourceGroup": "[parameters('computeResourceGroup')]",
+			"properties": {
+				"mode": "Incremental",
+				"template": {
+					"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+					"contentVersion": "1.0.0.0",
+					"parameters": {},
+					"variables": {},
+					"resources": [
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-cosmos-connection'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listConnectionStrings(parameters('cosmosDbResourceId'), parameters('cosmosDbApiVersion')).connectionStrings[0].connectionString]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-cosmos-endpoint'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(parameters('cosmosDbResourceId'), parameters('cosmosDbApiVersion')).documentEndpoint]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-cosmos-primary-key'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(parameters('cosmosDbResourceId') , parameters('cosmosDbApiVersion')).primaryMasterKey]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-elastic-password'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('elasticPassword')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-elastic-username'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('elasticUsername')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-elastic-ssl-enabled'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('elasticSslEnabled')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-elastic-endpoint'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('elasticEndpoint')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),  '-id'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('dataPartitionId')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-sb-connection'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(parameters('serviceBusresourceId') , parameters('serviceBusApiVersion')).primaryConnectionString]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-sb-namespace'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('sbNamespace')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-eventgrid-recordstopic'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[0].name), parameters('eventgridTopicApiVersion')).endpoint]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-eventgrid-schemachangedtopic'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[1].name), parameters('eventgridTopicApiVersion')).endpoint]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-legaltagschangedtopic'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[2].name), parameters('eventgridTopicApiVersion')).endpoint]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-eventgrid-statuschangedtopic'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[3].name), parameters('eventgridTopicApiVersion')).endpoint]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-recordstopic-accesskey'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[0].name), parameters('eventgridTopicApiVersion')).key1]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-schemachangedtopic-accesskey'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[1].name), parameters('eventgridTopicApiVersion')).key1]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-legaltagschangedtopic-accesskey'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[2].name), parameters('eventgridTopicApiVersion')).key1]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-statuschangedtopic-accesskey'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listKeys(resourceId('Microsoft.EventGrid/topics', parameters('eventGridTopics')[3].name), parameters('eventgridTopicApiVersion')).key1]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'),'-eventgrid-resourcegroup'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('eventgridResourceGropuName')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-ingest-storage'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('ingestStorageAccountName')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-ingest-storage-key'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listkeys(parameters('ingestStorageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-sdms-storage'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('sdmsStorageAccountName')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-sdms-storage-key'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listkeys(parameters('sdmsStorageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-storage'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[parameters('storageAccountName')]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-storage-key'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[listkeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+							}
+						},
+						{
+							"name": "[concat(parameters('keyvaultName'), '/', concat(parameters('dataPartitionId'), '-encryption-key-identifier'))]",
+							"type": "Microsoft.KeyVault/vaults/secrets",
+							"apiVersion": "[variables('apiVersion')]",
+							"properties": {
+								"value": "[reference(resourceId(parameters('computeResourceGroup'),'Microsoft.KeyVault/vaults/keys', parameters('keyvaultName'), parameters('keyName')), variables('apiVersion')).keyUriWithVersion]"
+							}
+						}
+					]
+				}
+			}
+		}
+
+	]
+}

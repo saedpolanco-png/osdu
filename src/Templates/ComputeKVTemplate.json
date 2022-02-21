@@ -1,0 +1,428 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "keyvaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Keyvault in which all these secrets are saved"
+            }
+        },
+        "aadClientId": {
+            "type": "securestring",
+            "metadata": {
+                "description": "AAD Client Id"
+            }
+        },
+        "appDevSpId": {
+            "type": "securestring",
+            "metadata": {
+                "description": "App Dev Sp Id"
+            }
+        },
+        "appDevSpPassword": {
+            "type": "securestring",
+            "metadata": {
+                "description": "App Dev Sp Password"
+            }
+        },
+        "appDevSpUsername": {
+            "type": "securestring",
+            "metadata": {
+                "description": "App Dev Sp Username"
+            }
+        },
+        "osduIdentityId": {
+            "type": "securestring",
+            "metadata": {
+                "description": "Identity Id" // Check if OSDU Identity Id required
+            }
+        },
+        "postgresPassword": {
+            "type": "securestring",
+            "metadata": {
+                "description": "Postgres Password"
+            }
+        },
+        "storageAccountResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account Resource Id"
+            }
+        },
+        "cosmosDbResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Cosmos Db Resource Id"
+            }
+        },
+        "graphdbResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Graph Db Resource Id"
+            }
+        },
+        "logAnalyticsResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Log Analytics Resource Id"
+            }
+        },
+        "redisCacheResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Redis Cache Resource Id"
+            }
+        },
+        "redisCacheName": {
+            "type": "string",
+            "metadata": {
+                "description": "Redis Cache Resource Name"
+            }
+        },
+        "redisQueueResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Redis Queue Resource Id"
+            }
+        },
+        "appInsightsResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "App Insights Resource Id"
+            }
+        },
+        "storageAccountName": {
+            "type": "securestring",
+            "metadata": {
+                "description": "Storage Account Config Name"
+            }
+        },
+        "storageApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Storage Account"
+            }
+        },
+        "cosmosDbApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Cosmos DB"
+            }
+        },
+        "redisApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Redis"
+            }
+        },
+        "logAnalyticsApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Log Analytics"
+            }
+        },
+        "appInsightsApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of App Insights"
+            }
+        },
+        "isAppInsightsRequired": {
+            "type": "bool",
+            "metadata": {
+                "description": "Is AppInsights deployment required"
+            }
+        },
+        "secretExpiryTimestampForRedisPassword": {
+            "type": "int",
+            "metadata": {
+                "description": "The timestamp to set expiry for Redis Password Secret in Keyvault"
+            }
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "systemTopicName": {
+            "type": "string",
+            "metadata": {
+                "description": "System Topic Name"
+            },
+            "defaultValue": "keyvault-events-topics"
+        },
+        "eventGridSubscriptionName": {
+            "type": "string",
+            "metadata": {
+                "description": "Event Grid Subscription Name"
+            },
+            "defaultValue": "keyvault-events-subscription"
+        },
+        "maxDeliveryAttempts": {
+            "type": "int",
+            "defaultValue": 30
+        },
+        "eventTimeToLiveInMinutes": {
+            "type": "int",
+            "defaultValue": 1440
+        }
+    },
+    "variables": {
+        "apiVersion": "2019-09-01",
+        "eventGridApiVersion": "2021-06-01-preview",
+        "eventGridTopics": [
+            {
+                "name": "[parameters('systemTopicName')]",
+                "source": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyvaultName'))]",
+                "topicType": "Microsoft.KeyVault.vaults"
+            }
+        ],
+        "eventGridFilterEvents": ["Microsoft.KeyVault.SecretNearExpiry", "Microsoft.KeyVault.SecretExpired"],
+        "eventGridSubscriptionName": "[concat(parameters('systemTopicName'), '/', parameters('eventGridSubscriptionName'))]",
+        "secrets": [
+            {
+                "key": "aad-client-id",
+                "value": "[parameters('aadClientId')]"
+            },
+            {
+                "key": "airflow-admin-password",
+                "value": "[substring(concat('Q1@s', uniqueString(resourceGroup().id)),0,8)]"
+            },
+            {
+                "key": "airflow-fernet-key",
+                "value": "[base64(substring(concat('Qa1', guid(resourceGroup().id), guid(resourceGroup().name)),0,32))]"
+            },
+            {
+                "key": "airflow-storage",
+                "value": "[parameters('storageAccountName')]"
+            },
+            {
+                "key": "app-dev-sp-id",
+                "value": "[parameters('appDevSpId')]"
+            },
+            {
+                "key": "app-dev-sp-password",
+                "value": "[parameters('appDevSpPassword')]"
+            },
+            {
+                "key": "app-dev-sp-username",
+                "value": "[parameters('appDevSpUsername')]"
+            },
+            {
+                "key": "base-name-cr",
+                "value": "[uniqueString(resourceGroup().id)]"
+            },
+            {
+                "key": "base-name-sr",
+                "value": "[uniqueString(resourceGroup().id)]"
+            },
+            {
+                "key": "osdu-identity-id",
+                "value": "[parameters('osduIdentityId')]"
+            },
+            {
+                "key": "postgres-password",
+                "value": "[parameters('postgresPassword')]"
+            },
+            {
+                "key": "system-storage",
+                "value": "[parameters('storageAccountName')]"
+            },
+            {
+                "key": "tbl-storage",
+                "value": "[parameters('storageAccountName')]"
+            }
+        ]
+    },
+    "resources": [
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', variables('secrets')[copyIndex()].key)]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[variables('secrets')[copyIndex()].value]"
+            },
+            "copy": {
+                "name": "crsecrets",
+                "count": "[length(variables('secrets'))]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'airflow-storage-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listkeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'airflow-remote-log-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[concat('wasb://', parameters('storageAccountName'), ':', uriComponent(listkeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value), '@')]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'airflow-storage-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[concat('DefaultEndpointsProtocol=https;AccountName=', parameters('storageAccountName'), ';AccountKey=', listKeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value,';EndpointSuffix=core.windows.net')]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'system-storage-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listkeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'system-storage-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[concat('DefaultEndpointsProtocol=https;AccountName=', parameters('storageAccountName'), ';AccountKey=', listKeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value,';EndpointSuffix=core.windows.net')]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'tbl-storage-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listkeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'tbl-storage-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[concat('DefaultEndpointsProtocol=https;AccountName=', parameters('storageAccountName'), ';AccountKey=', listKeys(parameters('storageAccountResourceId'), parameters('storageApiVersion')).keys[0].value,';EndpointSuffix=core.windows.net')]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'system-cosmos-endpoint')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('cosmosDbResourceId'), parameters('cosmosDbApiVersion')).documentEndpoint]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'system-cosmos-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listConnectionStrings(parameters('cosmosDbResourceId'), parameters('cosmosDbApiVersion')).connectionStrings[0].connectionString]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'system-cosmos-primary-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listKeys(parameters('cosmosDbResourceId') , parameters('cosmosDbApiVersion')).primaryMasterKey]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'graph-db-endpoint')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('graphdbResourceId'), parameters('cosmosDbApiVersion')).documentEndpoint]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'graph-db-connection')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listConnectionStrings(parameters('graphdbResourceId'), parameters('cosmosDbApiVersion')).connectionStrings[0].connectionString]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'graph-db-primary-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listKeys(parameters('graphdbResourceId') , parameters('cosmosDbApiVersion')).primaryMasterKey]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'log-workspace-id')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('logAnalyticsResourceId'), parameters('logAnalyticsApiVersion')).customerId]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'log-workspace-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listkeys(parameters('logAnalyticsResourceId'), parameters('logAnalyticsApiVersion')).primarySharedKey]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-hostname')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('redisCacheResourceId'), parameters('redisApiVersion')).hostname]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-password')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "attributes": {
+                    "enabled": "true",
+                    "exp": "[parameters('secretExpiryTimestampForRedisPassword')]"
+                },
+                "value": "[listkeys(parameters('redisCacheResourceId'), parameters('redisApiVersion')).primaryKey]"
+            },
+            "tags": {
+                "resourceName": "[parameters('redisCacheName')]",
+                "resourceType": "RedisCache"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-queue-hostname')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('redisQueueResourceId'), parameters('redisApiVersion')).hostname]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-queue-password')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[listkeys(parameters('redisQueueResourceId'), parameters('redisApiVersion')).primaryKey]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'appinsights-key')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[if(parameters('isAppInsightsRequired'), reference(parameters('appInsightsResourceId'), parameters('appInsightsApiVersion')).InstrumentationKey, 'dummy')]"
+            }
+        }         
+    ]
+}

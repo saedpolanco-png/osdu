@@ -1,0 +1,65 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"computeResourceGroup": {
+			"type": "string",
+			"metadata": {
+				"description": "computeResourceGroup"
+			}
+		},
+		"keyvaultName": {
+			"type": "string",
+			"metadata": {
+				"description": "compute Keyvault in which all these secrets are saved"
+			}
+		},
+		"dataPartitionId": {
+			"type": "string",
+			"metadata": {
+				"description": "Data partition Id of the resources for which secrets are being saved"
+			}
+		},
+		"keyName": {
+			"type": "string",
+			"metadata": {
+				"description": "Key for Register Service"
+			},
+			"defaultValue": "-encryption-key"
+		}
+	},
+	"variables": {
+		"apiVersion": "2019-09-01",
+		"keyDeploymentName": "[concat(parameters('keyvaultName'),  concat(parameters('dataPartitionId'), '-key'))]"
+	},
+	"resources": [
+		{
+			"type": "Microsoft.Resources/deployments",
+			"apiVersion": "2021-04-01",
+			"name": "[variables('keyDeploymentName')]",
+			"resourceGroup": "[parameters('computeResourceGroup')]",
+			"properties": {
+				"mode": "Incremental",
+				"template": {
+					"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+					"contentVersion": "1.0.0.0",
+					"resources": [
+						{
+							"type": "Microsoft.KeyVault/vaults/keys",
+							"apiVersion": "[variables('apiVersion')]",
+							"name": "[concat(parameters('keyvaultName'), '/',parameters('keyName'))]",
+							"properties": {
+								"kty": "RSA",
+								"keyOps": [
+									"decrypt",
+									"encrypt"
+								],
+								"keySize": "2048"
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}
