@@ -1,0 +1,148 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        },
+        "servicePrincipalObjectId": {
+            "type": "string",
+            "defaultValue": "",
+            "metadata": {
+                "description": "Service Principal Object Id which will be added with a policy of accessing this key vault fully."
+            } // Paas the Object Id of the service principal used for deployment of arm templates
+        },
+        "templateSpecResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Resource Group where template spec is present"
+            }
+        },
+        "templateSpecVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version for the Template Spec"
+            }
+        },
+        "controlPlaneSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Subscription Id"
+            }
+        },
+        "managedIdentityTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "managedIdentitySpec",
+            "metadata": {
+                "description": "Name for Redis Template Spec"
+            }
+        }
+    },
+    "variables": {
+        "keyvaultNamePrefix": "kv-",
+        "deploymentAPIVersion": "2021-04-01",
+        "osduManagedIdentityPrefix": "osdu-identity-",
+        "deploymentMode": "Incremental",
+        "rgLocation": "[resourceGroup().location]",
+        "tenantId": "[subscription().tenantId]",
+        "subscriptionId": "[subscription().subscriptionId]",
+        "keyvaultName": "[concat(variables('keyvaultNamePrefix'), uniqueString(resourceGroup().id))]",
+        "keyvaultDeploymentName": "[concat(variables('keyvaultNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "OsduManagedIdentity": "[concat(variables('osduManagedIdentityPrefix'), uniqueString(resourceGroup().id))]",
+        "OsduManagedIdentityDeploymentName": "[concat(variables('osduManagedIdentityPrefix'), parameters('deploymentNameSuffix'))]",
+        "secrets": [
+            {
+                "key": "app-dev-sp-tenant-id",
+                "value": "[variables('tenantId')]"
+            },
+            {
+                "key": "tenant-id",
+                "value": "[variables('tenantId')]"
+            },
+            {
+                "key": "subscription-id",
+                "value": "[variables('subscriptionId')]"
+            }
+        ]
+    },
+    "resources": [
+        {
+            "name": "[variables('OsduManagedIdentityDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('managedIdentityTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "identityName": {
+                        "value": "[variables('osduManagedIdentity')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('keyvaultDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('OsduManagedIdentityDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/Keyvault.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('keyvaultName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "tenantId": {
+                        "value": "[variables('tenantId')]"
+                    },
+                    "servicePrincipalObjectId": {
+                        "value": "[parameters('servicePrincipalObjectId')]"
+                    },
+                    "managedIdentityPrincipalObjectId": {
+                        "value": "[reference(variables('OsduManagedIdentityDeploymentName')).outputs.principalId.value]"
+                    },
+                    "secrets": {
+                        "value": "[variables('secrets')]"
+                    }
+                }
+            }
+        }
+    ],
+    "outputs": {
+        "osduIdentityName": {
+            "type": "string",
+            "value": "[variables('osduManagedIdentity')]"
+        },
+        "keyvault": {
+            "type": "string",
+            "value": "[variables('keyvaultName')]"
+        },
+        "keyvaulturi": {
+            "type": "string",
+            "value": "[reference(variables('keyvaultDeploymentName')).outputs.keyvaultUri.value]"
+        },
+        "azureIdentitiesOsduManagedidentityPrincipalID": {
+            "type": "string",
+            "value": "[reference(variables('OsduManagedIdentityDeploymentName')).outputs.principalId.value]"
+        },
+        "azureIdentitiesOsduManagedidentityClientID": {
+            "type": "string",
+            "value": "[reference(variables('OsduManagedIdentityDeploymentName')).outputs.clientId.value]"
+        }
+    }
+}

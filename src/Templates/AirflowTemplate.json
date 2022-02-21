@@ -1,0 +1,238 @@
+// The template logically groups all resources for Airflow
+{
+    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "eventGridTopicName": {
+            "type": "string",
+            "metadata": {
+                "description": "The principal to assign the role to"
+            },
+            "defaultValue": "airflowconfig"
+        },
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "storageAccountResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account that has the subscriber queue"
+            }
+        },
+        "storageAccountQueueName": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account Queue Name"
+            },
+            "defaultValue": "airflowlogqueue"
+        },
+        "storageAccountFileShareName": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account FileShare Name"
+            },
+            "defaultValue": "airflowdags"
+        },
+        "location": {
+            "type": "string",
+            "metadata": {
+                "description": "Location"
+            }
+        },
+        "storageAccountName": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account Name"
+            }
+        },
+        "storageAccountContainerName": {
+            "type": "string",
+            "metadata": {
+                "description": "Storage Account Container Name"
+            },
+            "defaultValue": "airflow-logs"
+        },
+        "identityResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the Resource ID of the user-assigned managed identity."
+            }
+        },
+        "utcValue": {
+            "type": "string",
+            "defaultValue": "[utcNow()]"
+        },
+        "identityObjectId": {
+            "type": "string"
+        },
+        "osduIdentityCpSAContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity Storage Account Contributor Role Assignment Id"
+            }
+        }
+    },
+    "variables": {
+        "apiVersion": "2020-06-01",
+        "deploymentMode": "Incremental",
+        "eventGridDeploymentName": "[concat(parameters('eventGridTopicName'), parameters('deploymentNameSuffix'))]",
+        "systemTopicName": "[concat(parameters('eventGridTopicName'), '-', uniqueString(resourceGroup().id))]",
+        "eventGridTopics": [
+            {
+                "name": "[variables('systemTopicName')]",
+                "source": "[parameters('storageAccountResourceId')]",
+                "topicType": "microsoft.storage.storageaccounts"
+            }
+        ],
+        "systemTopicSubscriptionsApiVersion": "2020-04-01-preview",
+        "endpointType": "StorageQueue",
+        "subscriberName": "[concat(variables('systemTopicName'), '/', 'airflowlogeventsubscription')]",
+        "storageAccountApiVersion": "2021-02-01",
+        "shareQuota": 50,
+        "deploymentScriptVersion": "2020-10-01",
+        "identityType": "UserAssigned",
+        "deploymentScriptKind": "AzurePowerShell",
+        "azPowerShellVersion": "3.0",
+        "timeout": "PT30M",
+        "directoryScriptName": "directoryScript",
+        "resourceGroupName": "[resourceGroup().name]",
+        "roleAssignmentVersion": "2018-09-01-preview",
+        "storageAccountId": "[format('Microsoft.Storage/storageAccounts/{0}', parameters('storageAccountName'))]",
+        "contributorRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'b24988ac-6180-42a0-ab88-20f7382dd24c')]"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.Storage/storageAccounts/queueServices/queues",
+            "apiVersion": "[variables('storageAccountApiVersion')]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('storageAccountQueueName'))]"
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+            "apiVersion": "[variables('storageAccountApiVersion')]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('storageAccountFileShareName'))]",
+            "properties": {
+                "shareQuota": "[variables('shareQuota')]"
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+            "apiVersion": "[variables('storageAccountApiVersion')]",
+            "name": "[concat(parameters('storageAccountName'), '/default/', parameters('storageAccountContainerName'))]"
+        },
+        {
+            "name": "[variables('eventGridDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/EventGridSystemTopic.json"
+                },
+                "parameters": {
+                    "location": {
+                        "value": "[parameters('location')]"
+                    },
+                    "systemTopics": {
+                        "value": "[variables('eventGridTopics')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    }
+                }
+            }
+        },
+        {
+            "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
+            "apiVersion": "[variables('systemTopicSubscriptionsApiVersion')]",
+            "name": "[variables('subscriberName')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('eventGridDeploymentName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts/queueServices/queues', parameters('storageAccountName'), 'default',  parameters('storageAccountQueueName') )]"
+            ],
+            "properties": {
+                "destination": {
+                    "endpointType": "[variables('endpointType')]",
+                    "properties": {
+                        "resourceId": "[parameters('storageAccountResourceId')]",
+                        "queueName": "[parameters('storageAccountQueueName')]"
+                    }
+                },
+                "filter": {
+                    "includedEventTypes": [
+                        "Microsoft.Storage.BlobCreated"
+                    ],
+                    "subjectBeginsWith": "/blobServices/default/containers/airflow-logs/blobs"
+                }
+            }
+        },
+        {
+            "type": "Microsoft.Authorization/roleAssignments",
+            "apiVersion": "[variables('roleAssignmentVersion')]",
+            "name": "[parameters('osduIdentityCpSAContributorRAId')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "roleDefinitionId": "[variables('contributorRoleId')]",
+                "principalId": "[parameters('identityObjectId')]",
+                "principalType": "ServicePrincipal"
+            },
+            "scope": "[variables('storageAccountId')]"
+
+        },
+        {
+            "type": "Microsoft.Resources/deploymentScripts",
+            "apiVersion": "[variables('deploymentScriptVersion')]",
+            "name": "[variables('directoryScriptName')]",
+            "dependsOn": [
+                "[parameters('osduIdentityCpSAContributorRAId')]"
+            ],
+            "location": "[parameters('location')]",
+            "identity": {
+                "type": "[variables('identityType')]",
+                "userAssignedIdentities": {
+                    "[parameters('identityResourceId')]": {}
+                }
+            },
+            "kind": "[variables('deploymentScriptKind')]",
+            "properties": {
+                "forceUpdateTag": "[parameters('utcValue')]",
+                "azPowerShellVersion": "[variables('azPowerShellVersion')]",
+                "timeout": "[variables('timeout')]",
+                "arguments": "[format(' -resourceGroupName {0} -storageAccName {1} -fileShareName {2}', variables('resourceGroupName'), parameters('storageAccountName'), parameters('storageAccountFileShareName'))]",
+                "scriptContent": "
+                   param(
+                        [string] [Parameter(Mandatory = $true)] $resourceGroupName,
+                        [string] [Parameter(Mandatory = $true)] $storageAccName,
+                        [string] [Parameter(Mandatory = $true)] $fileShareName
+                    );
+
+                    $directoryPaths = 'dags', 'plugins', 'plugins/operators', 'plugins/hooks', 'plugins/sensors';
+
+                    Write-Output 'Creating directory in file share..';
+
+                    $ctx = (Get-AzStorageAccount -ResourceGroupName $resourceGroupName -Name $storageAccName).Context; 
+
+                    foreach ($directoryPath in $directoryPaths) {
+                        try {
+                                Get-AzStorageShare -Context $ctx -Name $fileShareName | New-AzStorageDirectory -Path $directoryPath;
+                        } 
+                        catch {
+                            Write-Output $_.Exception.Message;
+                        }
+                    }
+                ",
+                "cleanupPreference": "OnSuccess",
+                "retentionInterval": "P1D"
+            }
+        }
+    ]
+}

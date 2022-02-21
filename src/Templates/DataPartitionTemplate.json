@@ -1,0 +1,1000 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        },
+        "dataPartitionID": {
+            "type": "string",
+            "defaultValue": "opendes",
+            "metadata": {
+                "description": "Data partition id"
+            }
+        },
+        "cosmosdbReplicaLocation": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Azure region to host replicated data"
+            }
+        },
+        "osduIdentityPrincipalId": {
+            "type": "string",
+            "metadata": {
+                "description": "The client id for the User Assigned Identity"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "sdmsResourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {
+                "service": "sdms"
+            }
+        },
+        "pdsResourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {
+                "service": "pds"
+            }
+        },
+        "keyvaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Key Vault Name of compute."
+            }
+        },
+        "elasticPassword": {
+            "type": "string",
+            "metadata": {
+                "description": "Elastic Password"
+            }
+        },
+        "elasticUsername": {
+            "type": "string",
+            "metadata": {
+                "description": "Elastic Username"
+            }
+        },
+        "elasticEndpoint": {
+            "type": "string",
+            "metadata": {
+                "description": "ElasticSearch endpoint"
+            }
+        },
+        "elasticSslEnabled": {
+            "type": "string",
+            "metadata": {
+                "description": "ElasticSearch SSL Enabled or not"
+            }
+        },
+        "computeResourceGroup": {
+            "type": "string",
+            "metadata": {
+                "description": "computeResourceGroup"
+            }
+        },
+        "templateSpecResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Resource Group where template spec is present"
+            }
+        },
+        "templateSpecVersion": {
+            "type": "string",
+            "defaultValue": "1.1a",
+            "metadata": {
+                "description": "API Version for the Template Spec"
+            }
+        },
+        "storageAccountTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "storageAccountSpec",
+            "metadata": {
+                "description": "Name for Storage Account Template Spec"
+            }
+        },
+        "cosmosDbTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "cosmosDbSpec",
+            "metadata": {
+                "description": "Name for Cosmos DB Template Spec"
+            }
+        },
+        "storageRecordContainerThroughput": {
+            "type": "int",
+            "metadata": {
+                "description": "Storage Record Container Throughput"
+            }
+        },
+        "isPetrelDDMSEnabled": {
+            "type": "bool",
+            "metadata": {
+                "description": "Is Petrel DDMS Enabled."
+            }
+        },
+        "templateSpecSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Subscription Id from which Template Specs should be retrieved from"
+            }
+        }, 
+        "osduIentityContributorRoleDataPartitionRGRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity Contributor Role Data Partition RG Role Assignment RAId"
+            }
+        },
+        "osduIdentitySAStorageBlobDataContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity SA Storage Blob Data Contributor Role Assignment Identity"
+            }
+        },
+        "osduIdentityAzureServiceBusDataSenderRoleRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity Azure ServiceBus Data Sender Role Assignment Id"
+            }
+        },
+        "osduIdentityPdsSAContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "OSDU Identity Pds SA Contributor Role Assignment Id"
+            }
+        },
+        "osduIdentityPdsSABlobDataContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "OSDU Identity pds SA BlobDataContributor Role Assignment Id"
+            }
+        }
+    },
+    "variables": {
+        "deploymentMode": "Incremental",
+        "roleAssignmentsName": "RoleAssignments",
+        "rgLocation": "[resourceGroup().location]",
+        "dataStorageAccountNamePrefix": "data",
+        "ingestStorageAccountNamePrefix": "ingest",
+        "sdmsStorageAccountNamePrefix": "sdms",
+        "pdsDeploymentSuffix": "pds-deployment-",
+        "cosmosdbNamePrefix": "db-",
+        "serviceBusNamespacePrefix": "bus-",
+        "eventGridNamePrefix": "grid-",
+        "cosmosdbName": "[concat(variables('cosmosdbNamePrefix'), uniqueString(resourceGroup().id))]",
+        "cosmosdbDeploymentName": "[concat(variables('cosmosdbNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "serviceBusNamespace": "[concat(variables('serviceBusNamespacePrefix'), uniqueString(resourceGroup().id))]",
+        "serviceBusDeploymentName": "[concat(variables('serviceBusNamespacePrefix'), parameters('deploymentNameSuffix'))]",
+        "eventGridName": "[concat(variables('eventGridNamePrefix'), uniqueString(resourceGroup().id))]",
+        "eventGridDeploymentName": "[concat(variables('eventGridNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "roleAssignmentDeploymentName": "[concat(variables('roleAssignmentsName'), parameters('deploymentNameSuffix'))]",
+        "keyvaultSecretsDeploymentName": "[concat(parameters('keyvaultName'), 'Secrets', parameters('deploymentNameSuffix'))]",
+        "keyvaultKeyDeploymentName": "[concat(parameters('keyvaultName'), 'Key', parameters('deploymentNameSuffix'))]",
+        "dataStorageAccount": {
+            "name": "[concat(variables('dataStorageAccountNamePrefix'), uniqueString(resourceGroup().id))]",
+            "deploymentName": "[concat(variables('dataStorageAccountNamePrefix'), parameters('deploymentNameSuffix'))]",
+            "containers": [
+                "legal-service-azure-configuration",
+                "opendes",
+                "osdu-wks-mappings",
+                "wdms-osdu",
+                "file-staging-area",
+                "file-persistent-area"
+            ]
+        },
+        "ingestStorageAccount": {
+            "name": "[concat(variables('ingestStorageAccountNamePrefix'), uniqueString(resourceGroup().id))]",
+            "deploymentName": "[concat(variables('ingestStorageAccountNamePrefix'), parameters('deploymentNameSuffix'))]",
+            "containers": []
+        },
+        "sdmsStorageAccount": {
+            "name": "[concat(variables('sdmsStorageAccountNamePrefix'), uniqueString(resourceGroup().id))]",
+            "deploymentName": "[concat(variables('sdmsStorageAccountNamePrefix'), parameters('deploymentNameSuffix'))]",
+            "containers": []
+        },
+        "cosmosdbAutomaticFailover": true,
+        "cosmosdbConsistencyLevel": "Session",
+        "cosmosSqlCollections": [
+            {
+                "name": "LegalTag",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "StorageRecord",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id",
+                "throughput": "[parameters('storageRecordContainerThroughput')]"
+            },
+            {
+                "name": "StorageSchema",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/kind"
+            },
+            {
+                "name": "TenantInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "UserInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "Authority",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "EntityType",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "SchemaInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/partitionId"
+            },
+            {
+                "name": "Source",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "RegisterAction",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/dataPartitionId"
+            },
+            {
+                "name": "RegisterDdms",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/dataPartitionId"
+            },
+            {
+                "name": "RegisterSubscription",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/dataPartitionId"
+            },
+            {
+                "name": "IngestionStrategy",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/workflowType"
+            },
+            {
+                "name": "WorkflowStatus",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/workflowId"
+            },
+            {
+                "name": "Workflow",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/workflowId"
+            },
+            {
+                "name": "WorkflowRun",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/workflowId"
+            },
+            {
+                "name": "RelationshipStatus",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "MappingInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/sourceSchemaKind"
+            },
+            {
+                "name": "WorkflowTasksSharingInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/workflowId"
+            },
+            {
+                "name": "FileLocationEntity",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "WorkflowCustomOperatorInfo",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/operatorId"
+            },
+            {
+                "name": "WorkflowV2",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/partitionKey"
+            },
+            {
+                "name": "WorkflowRunV2",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/partitionKey"
+            },
+            {
+                "name": "WorkflowCustomOperatorV2",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/partitionKey"
+            },
+            {
+                "name": "WorkflowTasksSharingInfoV2",
+                "databaseName": "osdu-db",
+                "partitionKeyPath": "/partitionKey"
+            },
+            {
+                "name": "Status",
+                "databaseName": "status-db",
+                "partitionKeyPath": "/correlationId"
+            },
+            {
+                "name": "DataSetDetails",
+                "databaseName": "status-db",
+                "partitionKeyPath": "/correlationId"
+            }
+        ],
+        "cosmosDatabases": [
+            {
+                "name": "osdu-db",
+                "throughput": 12000
+            },
+            {
+                "name": "status-db",
+                "throughput": 12000
+            }
+        ],
+        "storageAcountKind": "StorageV2",
+        "storageAccountSkuName": "Standard_GZRS",
+        "serviceBusSkuName": "Standard",
+        "serviceBusTopics": [
+            {
+                "name": "indexing-progress",
+                "enablePartitioning": true
+            },
+            {
+                "name": "legaltags",
+                "enablePartitioning": true
+            },
+            {
+                "name": "recordstopic",
+                "enablePartitioning": true
+            },
+            {
+                "name": "recordstopicdownstream",
+                "enablePartitioning": true
+            },
+            {
+                "name": "recordstopiceg",
+                "enablePartitioning": true
+            },
+            {
+                "name": "schemachangedtopic",
+                "enablePartitioning": true
+            },
+            {
+                "name": "schemachangedtopiceg",
+                "enablePartitioning": true
+            },
+            {
+                "name": "legaltagschangedtopiceg",
+                "enablePartitioning": true
+            },
+            {
+                "name": "statuschangedtopic",
+                "enablePartitioning": true
+            },
+            {
+                "name": "statuschangedtopiceg",
+                "enablePartitioning": true
+            }
+        ],
+        "serviceBusSubscriptions": [
+            {
+                "name": "indexing-progresssubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "indexing-progress"
+            },
+            {
+                "name": "compliance-change--integration-test",
+                "maxDeliveryCount": 1,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "legaltags"
+            },
+            {
+                "name": "legaltagsubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "legaltags"
+            },
+            {
+                "name": "recordstopicsubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "recordstopic"
+            },
+            {
+                "name": "downstreamsub",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "recordstopicdownstream"
+            },
+            {
+                "name": "eg_sb_wkssubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "recordstopiceg"
+            },
+            {
+                "name": "schemachangedtopicsubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "schemachangedtopic"
+            },
+            {
+                "name": "eg_sb_schemasubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "schemachangedtopiceg"
+            },
+            {
+                "name": "eg_sb_legaltagssubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "legaltagschangedtopiceg"
+            },
+            {
+                "name": "statuschangedtopicsubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "statuschangedtopic"
+            },
+            {
+                "name": "eg_sb_statussubscription",
+                "maxDeliveryCount": 5,
+                "lockDuration": "PT5M",
+                "forwardTo": "",
+                "topic": "statuschangedtopiceg"
+            }
+        ],
+        "keyname": "[concat(parameters('dataPartitionId'), '-encryption-key')]",
+        "eventGridTopics": [
+            {
+                "name": "[concat(variables('eventGridNamePrefix'), 'recordstopic', uniqueString(resourceGroup().id))]"
+            },
+            {
+                "name": "[concat(variables('eventGridNamePrefix'), 'schemachangedtopic', uniqueString(resourceGroup().id))]"
+            },
+            {
+                "name": "[concat(variables('eventGridNamePrefix'), 'legaltagschangedtopic', uniqueString(resourceGroup().id))]"
+            },
+            {
+                "name": "[concat(variables('eventGridNamePrefix'), 'statuschangedtopic', uniqueString(resourceGroup().id))]"
+            }
+        ],
+        "eventGridSubscriptions": [
+            {
+                "name": "servicebusrecordstopic",
+                "egtopicname": "[concat(variables('eventGridNamePrefix'), 'recordstopic', uniqueString(resourceGroup().id))]",
+                "sbtopicname": "recordstopiceg"
+            },
+            {
+                "name": "servicebuslegaltagschangedtopic",
+                "egtopicname": "[concat(variables('eventGridNamePrefix'), 'legaltagschangedtopic', uniqueString(resourceGroup().id))]",
+                "sbtopicname": "legaltagschangedtopiceg"
+            },
+            {
+                "name": "servicebusschemachangedtopic",
+                "egtopicname": "[concat(variables('eventGridNamePrefix'), 'schemachangedtopic', uniqueString(resourceGroup().id))]",
+                "sbtopicname": "schemachangedtopiceg"
+            },
+            {
+                "name": "servicebusstatuschangedtopic",
+                "egtopicname": "[concat(variables('eventGridNamePrefix'), 'statuschangedtopic', uniqueString(resourceGroup().id))]",
+                "sbtopicname": "statuschangedtopiceg"
+            }
+        ],
+        "contributorRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'b24988ac-6180-42a0-ab88-20f7382dd24c')]",
+        "storageBlobDataContributorRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]",
+        "azureServiceBusDataSenderRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39')]",
+        "roleAssignments": [
+            {
+                "name": "[parameters('osduIentityContributorRoleDataPartitionRGRAId')]",
+                "roleDefinitionId": "[variables('contributorRoleId')]",
+                "principalId": "[parameters('osduIdentityPrincipalId')]",
+                "scope": ""
+            },
+            {
+                "name": "[parameters('osduIdentitySAStorageBlobDataContributorRAId')]",
+                "roleDefinitionId": "[variables('storageBlobDataContributorRoleId')]",
+                "principalId": "[parameters('osduIdentityPrincipalId')]",
+                "scope": ""
+            },
+            {
+                "name": "[parameters('osduIdentityAzureServiceBusDataSenderRoleRAId')]",
+                "roleDefinitionId": "[variables('azureServiceBusDataSenderRoleId')]",
+                "principalId": "[parameters('osduIdentityPrincipalId')]",
+                "scope": ""
+            }
+        ],
+        "rgName": "[resourceGroup().name]",
+        "subscriptionId": "[subscription().subscriptionId]",
+        "cosmosDbResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.DocumentDB/databaseAccounts', variables('cosmosdbName'))]",
+        "ingestStorageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('ingestStorageAccount').name)]",
+        "sdmsStorageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('sdmsStorageAccount').name)]",
+        "storageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('dataStorageAccount').name)]",
+        "serviceBusResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.ServiceBus/namespaces/AuthorizationRules', variables('serviceBusNamespace'),'RootManageSharedAccessKey')]",
+        "pdsDPDeploymentName": "[concat(variables('pdsDeploymentSuffix'),parameters('deploymentNameSuffix'))]",
+        // API Versions for base resources
+        "storageApiVersion": "2021-02-01",
+        "cosmosDbApiVersion": "2021-04-15",
+        "serviceBusApiVersion": "2017-04-01",
+        "eventgridTopicApiVersion": "2020-06-01"
+    },
+    "resources": [
+        {
+            "name": "[variables('dataStorageAccount').deploymentName]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('templateSpecSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('storageAccountTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "storageAccountName": {
+                        "value": "[variables('dataStorageAccount').name]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "skuName": {
+                        "value": "[variables('storageAccountSkuName')]"
+                    },
+                    "kind": {
+                        "value": "[variables('storageAcountKind')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "containers": {
+                        "value": "[variables('dataStorageAccount').containers]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('ingestStorageAccount').deploymentName]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('templateSpecSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('storageAccountTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "storageAccountName": {
+                        "value": "[variables('ingestStorageAccount').name]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "skuName": {
+                        "value": "[variables('storageAccountSkuName')]"
+                    },
+                    "kind": {
+                        "value": "[variables('storageAcountKind')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "containers": {
+                        "value": "[variables('ingestStorageAccount').containers]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('sdmsStorageAccount').deploymentName]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('templateSpecSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('storageAccountTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "storageAccountName": {
+                        "value": "[variables('sdmsStorageAccount').name]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "skuName": {
+                        "value": "[variables('storageAccountSkuName')]"
+                    },
+                    "kind": {
+                        "value": "[variables('storageAcountKind')]"
+                    },
+                    "resourceTags": {
+                        "value": "[union(parameters('resourceTags'),parameters('sdmsResourceTags'))]"
+                    },
+                    "containers": {
+                        "value": "[variables('sdmsStorageAccount').containers]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "condition": "[parameters('isPetrelDDMSEnabled')]",
+            "name": "[variables('pdsDPDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('cosmosdbDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "./PDSTemplates/PDSDataPartitionTemplate.json"
+                },
+                "parameters": {
+                    "deploymentNameSuffix": {
+                        "value": "[parameters('deploymentNameSuffix')]"
+                    },
+                    "pdsResourceTags": {
+                        "value": "[union(parameters('resourceTags'),parameters('pdsResourceTags'))]"
+                    },
+                    "osduIdentityPrincipalID": {
+                        "value": "[parameters('osduIdentityPrincipalId')]"
+                    },
+                    "deploymentAPIVersion": {
+                        "value": "2021-04-01"
+                    },
+                    "templateSpecResourceGroupName": {
+                        "value": "[parameters('templateSpecResourceGroupName')]"
+                    },
+                    "computeResourceGroup": {
+                        "value": "[parameters('computeResourceGroup')]"
+                    },
+                    "dataPartitionId": {
+                        "value": "[parameters('dataPartitionID')]"
+                    },
+                    "keyvaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "templateSpecVersion": {
+                        "value": "[parameters('templateSpecVersion')]"
+                    },
+                    "storageAccountTemplateSpecName": {
+                        "value": "[parameters('storageAccountTemplateSpecName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "templateSpecSubscriptionId": {
+                        "value": "[parameters('templateSpecSubscriptionId')]"
+                    },
+                    "CosmosDBAccountName": {
+                        "value": "[variables('cosmosdbName')]"
+                    },
+                    "osduIdentityPdsSAContributorRAId": {
+                        "value": "[parameters('osduIdentityPdsSAContributorRAId')]"
+                    },
+                    "osduIdentityPdsSABlobDataContributorRAId": {
+                        "value": "[parameters('osduIdentityPdsSABlobDataContributorRAId')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('cosmosdbDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('templateSpecSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('cosmosDbTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('cosmosdbName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "primaryReplicaLocation": {
+                        "value": "[parameters('cosmosdbReplicaLocation')]"
+                    },
+                    "enableAutomaticFailover": {
+                        "value": "[variables('cosmosdbAutomaticFailover')]"
+                    },
+                    "consistencyLevel": {
+                        "value": "[variables('cosmosdbConsistencyLevel')]"
+                    },
+                    "databases": {
+                        "value": "[variables('cosmosDatabases')]"
+                    },
+                    "sqlCollections": {
+                        "value": "[variables('cosmosSqlCollections')]"
+                    },
+                    "cosmosDbApiVersion": {
+                        "value": "[variables('cosmosDbApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('serviceBusDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/ServiceBus.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('serviceBusNamespace')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "topics": {
+                        "value": "[variables('serviceBusTopics')]"
+                    },
+                    "subscriptions": {
+                        "value": "[variables('serviceBusSubscriptions')]"
+                    },
+                    "skuName": {
+                        "value": "[variables('serviceBusSkuName')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "serviceBusApiVersion": {
+                        "value": "[variables('serviceBusApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('eventGridDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('serviceBusDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/EventGrid.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('eventGridName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "topics": {
+                        "value": "[variables('eventGridTopics')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "eventgridTopicApiVersion": {
+                        "value": "[variables('eventgridTopicApiVersion')]"
+                    },
+                    "sbSubscriptions": {
+                        "value": "[variables('eventGridSubscriptions')]"
+                    },
+                    "serviceBusName": {
+                        "value": "[variables('serviceBusNamespace')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('roleAssignmentDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('sdmsStorageAccount').deploymentName)]",
+                "[resourceId('Microsoft.Resources/deployments', variables('dataStorageAccount').deploymentName)]",
+                "[resourceId('Microsoft.Resources/deployments', variables('ingestStorageAccount').deploymentName)]",
+                "[resourceId('Microsoft.Resources/deployments', variables('cosmosdbDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('serviceBusDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('eventGridDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/RoleAssignmentTemplate.json"
+                },
+                "parameters": {
+                    "roleAssignmentsOsduManagedIdentity": {
+                        "value": "[variables('roleAssignments')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('keyvaultSecretsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('eventGridDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('serviceBusDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('cosmosdbDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('sdmsStorageAccount').deploymentName)]",
+                "[resourceId('Microsoft.Resources/deployments', variables('ingestStorageAccount').deploymentName)]",
+                "[resourceId('Microsoft.Resources/deployments',  variables('keyvaultKeyDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('dataStorageAccount').deploymentName)]"
+            ],
+
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "DataPartitionKVTemplate.json"
+                },
+                "parameters": {
+                    "elasticPassword": {
+                        "value": "[parameters('elasticPassword')]"
+                    },
+                    "elasticUsername": {
+                        "value": "[parameters('elasticUsername')]"
+                    },
+                    "elasticEndpoint": {
+                        "value": "[parameters('elasticEndpoint')]"
+                    },
+                    "elasticSslEnabled": {
+                        "value": "[parameters('elasticSslEnabled')]"
+                    },
+                    "keyvaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "computeResourceGroup": {
+                        "value": "[parameters('computeResourceGroup')]"
+                    },
+                    "cosmosDbResourceId": {
+                        "value": "[variables('cosmosDbResourceId')]"
+                    },
+                    "ingestStorageAccountResourceId": {
+                        "value": "[variables('ingestStorageAccountResourceId')]"
+                    },
+                    "ingestStorageAccountName": {
+                        "value": "[variables('ingestStorageAccount').name]"
+                    },
+                    "sdmsStorageAccountResourceId": {
+                        "value": "[variables('sdmsStorageAccountResourceId')]"
+                    },
+                    "sdmsStorageAccountName": {
+                        "value": "[variables('sdmsStorageAccount').name]"
+                    },
+                    "storageAccountResourceId": {
+                        "value": "[variables('storageAccountResourceId')]"
+                    },
+                    "storageAccountName": {
+                        "value": "[variables('dataStorageAccount').name]"
+                    },
+                    "dataPartitionId": {
+                        "value": "[parameters('dataPartitionID')]"
+                    },
+                    "serviceBusresourceId": {
+                        "value": "[variables('serviceBusresourceId')]"
+                    },
+                    "sbNamespace": {
+                        "value": "[variables('serviceBusNamespace')]"
+                    },
+                    "eventGridTopics": {
+                        "value": "[variables('eventGridTopics')]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    },
+                    "cosmosDbApiVersion": {
+                        "value": "[variables('cosmosDbApiVersion')]"
+                    },
+                    "serviceBusApiVersion": {
+                        "value": "[variables('serviceBusApiVersion')]"
+                    },
+                    "eventgridTopicApiVersion": {
+                        "value": "[variables('eventgridTopicApiVersion')]"
+                    },
+                    "keyName": {
+                        "value": "[variables('keyname')]"
+                    }
+                }
+            }
+        },
+        {
+
+            "name": "[variables('keyvaultKeyDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "2021-04-01",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "DataPartitionKVKeyTemplate.json"
+                },
+                "parameters": {
+                    "keyvaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "computeResourceGroup": {
+                        "value": "[parameters('computeResourceGroup')]"
+                    },
+                    "dataPartitionId": {
+                        "value": "[parameters('dataPartitionID')]"
+                    },
+                    "keyName": {
+                        "value": "[variables('keyname')]"
+                    }
+                }
+            }
+        }
+    ],
+    "outputs": {
+        "eventGrid": {
+            "type": "object",
+            "value": "[reference(variables('eventGridDeploymentName')).outputs]"
+        },
+        "serviceBus": {
+            "type": "object",
+            "value": "[reference(variables('serviceBusDeploymentName')).outputs]"
+        },
+        "cosmosDB": {
+            "type": "object",
+            "value": "[reference(variables('cosmosdbDeploymentName')).outputs]"
+        },
+        "sdmsStorageAccount": {
+            "type": "object",
+            "value": "[reference(variables('sdmsStorageAccount').deploymentName).outputs]"
+        },
+        "pdsDPDeployment": {
+            "type": "object",
+            "value": "[reference(variables('pdsDPDeploymentName')).outputs]"
+        },
+        "ingestStorageAccount": {
+            "type": "object",
+            "value": "[reference(variables('ingestStorageAccount').deploymentName).outputs]"
+        },
+        "dataStorageAccount": {
+            "type": "object",
+            "value": "[reference(variables('dataStorageAccount').deploymentName).outputs]"
+        }
+    }
+}

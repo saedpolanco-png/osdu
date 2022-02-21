@@ -1,0 +1,1442 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        },
+        "cosmosdbReplicaLocation": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Azure region to host replicated data"
+            }
+        },
+        "keyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault."
+            }
+        },
+        "certKeyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault having the certificates"
+            }
+        },
+        "appGwCertificateName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the App Gateway certificate"
+            }
+        },
+        "certIdentityName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the Identity having the access to the Certificates KV"
+            }
+        },
+        "certIdentityResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the Resource Group having the certificates"
+            }
+        },
+        "osduManagedIdentity": {
+            "type": "string",
+            "metadata": {
+                "description": "osdumanaged identity name."
+            }
+        },
+        "osduIdentityPrincipalID": {
+            "type": "string",
+            "metadata": {
+                "description": "osdumanaged identity principal id.."
+            }
+        },
+        "osduIdentityClientID": {
+            "type": "string",
+            "metadata": {
+                "description": "osdumanaged identity client id.."
+            }
+        },
+        "graphdbReplicaLocation": {
+            "type": "string",
+            "metadata": {
+                "description": "The name of the Azure region to host replicated data"
+            }
+        },
+        "dns_prefix": {
+            "type": "string",
+            "defaultValue": "dns",
+            "metadata": {
+                "description": "dns prefix."
+            }
+        },
+        "adminUsernameAks": {
+            "type": "string",
+            "defaultValue": "k8sadmin",
+            "metadata": {
+                "description": "Dns prefix for resource."
+            }
+        },
+        "availabilityZonesQueue": {
+            "type": "array",
+            "metadata": {
+                "description": "A list of a one or more Availability Zones, where the Redis queue should be allocated."
+            }
+        },
+        "availabilityZonesCache": {
+            "type": "array",
+            "metadata": {
+                "description": "A list of a one or more Availability Zones, where the Redis Cache should be allocated."
+            }
+        },
+        "roleAssignments": {
+            "type": "string",
+            "defaultValue": "roleAssignments",
+            "metadata": {
+                "description": "Role Assignment Name."
+            }
+        },
+        "appDevSpId": {
+            "type": "securestring",
+            "metadata": {
+                "description": "App Dev Sp Id"
+            }
+        },
+        "appDevSpPassword": {
+            "type": "securestring",
+            "metadata": {
+                "description": "App Dev Sp Password"
+            }
+        },
+        "aadClientId": {
+            "type": "securestring",
+            "metadata": {
+                "description": "Aad Client Id"
+            }
+        },
+        "templateSpecResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Resource Group where template spec is present"
+            }
+        },
+        "templateSpecVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version for the Template Spec"
+            }
+        },
+        "storageAccountTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "storageAccountSpec",
+            "metadata": {
+                "description": "Name for Storage Account Template Spec"
+            }
+        },
+        "cosmosDbTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "cosmosDbSpec",
+            "metadata": {
+                "description": "Name for Storage Account Template Spec"
+            }
+        },
+        "redisTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "redisSpec",
+            "metadata": {
+                "description": "Name for Redis Template Spec"
+            }
+        },
+        "managedIdentityTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "managedIdentitySpec",
+            "metadata": {
+                "description": "Name for Redis Template Spec"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "isPetrelDDMSEnabled": {
+            "type": "bool",
+            "metadata": {
+                "description": "Is Petrel DDMS Enabled"
+            }
+        },
+        "isAppInsightsRequired": {
+            "type": "bool",
+            "metadata": {
+                "description": "Is AppInsights deployment is required."
+            }
+        },
+        "dataPartitionNames": {
+            "type": "array",
+            "metadata": {
+                "description": "The name of the data partitions."
+            }
+        },
+        "nodePoolNamePrefix": {
+            "type": "String",
+            "metadata": {
+                "description": "The prefix of the name of the agent pool to create or update."
+            }
+        },
+        "isEckEnabled": {
+            "type": "bool",
+            "metadata": {
+                "description": "Is Eck deployment Enabled"
+            }
+        },
+        "controlPlaneAcrName": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Container Registry Name."
+            }
+        },
+        "controlPlaneResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Resource Group Name"
+            }
+        },
+        "controlPlaneSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Subscription Id"
+            }
+        },
+        "controlPlaneManagedIdentityName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name for Managed Identity in Control Plane"
+            }
+        },
+        "controlPlaneServiceBusNamespace": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Service Bus Namespace"
+            }
+        },
+        "controlPlaneRPResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Resource Group Name for Control Plane RP"
+            }
+        },
+        "controlPlaneServiceBusQueueName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of the Service Bus Queue in Control Plane handling Keyvault Events"
+            },
+            "defaultValue": "keyvault-events-queue"
+        },
+        "controlPlaneAcrSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Subscription Id"
+            }
+        },
+        "nodePoolManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Node Pool Managed Identity Operator Role Assignment Id"
+            }
+        },
+        "nodePoolVirtualMachineContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Node Pool VirtualMachine Contributor Role Assignment Id"
+            }
+        },
+        "osduIdentityACRReaderRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity ACR Reader Role Assignment Id"
+            }
+        },
+        "aksKubeletACRReaderRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS kubelet ACR Reader Role Assignment Id"
+            }
+        },
+        "agicCentralKVManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AGIC central KV ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "aksKubeletCentralKVManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Kubelet Central KV ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "osduIdentityCpSAContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity Control Plane Storage Account Contributor Role Assignment Id"
+            }
+        },
+        "osduIdentityServiceBusDataOwnerRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity Service Bus Data Owner Role Assignment Id"
+            }
+        },
+        "osduIdentityRGContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "OsduIdentity RG Contributor Role Assignment Id"
+            }
+        },
+        "osduIdentitySAStorageQueueDataContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "OsduIdentity SA StorageQueueDataContributor Role Assignment Id"
+            }
+        },
+        "osduIdentitySAStorageBlobDataContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "OsduIdentity SA StorageBlobDataContributor Role Assignment Id"
+            }
+        },
+        "agicRGReaderRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AGIC RG Reader Role Assignment"
+            }
+        },
+        "agicAppGatewayContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AGIC AppGateway Contributor Role Assignment Id"
+            }
+        },
+        "aksKubeletPodIdentityManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Kubelet PodIdentity ManagedIdentityOperator Role Assignment"
+            }
+        },
+        "aksKubeletAGICManagedIdentityManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Kubelet AGICManagedIdentity ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "aksKubeletOSDUManagedIdentityManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Kubelet OSDUManagedIdentity ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "secretExpiryTimestampForRedisPassword": {
+            "type": "int",
+            "metadata": {
+                "description": "The timestamp to set expiry for Redis Password Secret in Keyvault"
+            }
+        },
+        "aksPrincipalVnetContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Principal Vnet Contributor Role Assignment Id"
+            }
+        },
+        "dnsHost": {
+            "type": "string",
+            "metadata": {
+                "description": "OAK Instance's DNS"
+            }
+        }
+    },
+    "variables": {
+        // Resources Name Prefixes
+        "appInsightsNamePrefix": "ai-",
+        "redisCacheNamePrefix": "cache-",
+        "aksNamePrefix": "aks-",
+        "aksNodePoolsNamePrefix": "aks-node-pools",
+        "keyvaultNamePrefix": "kv-",
+        "redisQueueNamePrefix": "queue-",
+        "postgresNamePrefix": "postgres-",
+        "logAnalyticsNamePrefix": "logs-",
+        "appGwNamePrefix": "gw-",
+        "acrNamePrefix": "acr",
+        "cosmosdbNamePrefix": "system-db-",
+        "graphdbNamePrefix": "graph-",
+        "vnetNamePrefix": "vnet-",
+        "dataSubnetName": "fe-subnet",
+        "aksSubnetName": "aks-subnet",
+        "agicManagedIdentityPrefix": "agic-identity-",
+        "podManagedIdentityPrefix": "pod-identity-",
+        "storageAccountNamePrefix": "system",
+        // Resource variables
+        "deploymentMode": "Incremental",
+        "aksSSHDeploymentScriptPrefix": "aks-ssh-creation-",
+        "rgLocation": "[resourceGroup().location]",
+		"istioGatewayLoadBalancerIp": "10.10.15.253",
+        "rgName": "[resourceGroup().name]",
+        "subscriptionId": "[subscription().subscriptionId]",
+        "acrName": "[concat(variables('acrNamePrefix'), uniqueString(resourceGroup().id))]",
+        "aksName": "[concat(variables('aksNamePrefix'), uniqueString(resourceGroup().id))]",
+        "dns_prefix": "[concat(parameters('dns_prefix'),'-', uniqueString(resourceGroup().id))]",
+        "appInsightsName": "[concat(variables('appInsightsNamePrefix'), uniqueString(resourceGroup().id))]",
+        "appGwName": "[concat(variables('appGwNamePrefix'), uniqueString(resourceGroup().id))]",
+        "redisCacheName": "[concat(variables('redisCacheNamePrefix'), uniqueString(resourceGroup().id))]",
+        "redisQueueName": "[concat(variables('redisQueueNamePrefix'), uniqueString(resourceGroup().id))]",
+        "vnetName": "[concat(variables('vnetNamePrefix'), uniqueString(resourceGroup().id))]",
+        "postgresName": "[concat(variables('postgresNamePrefix'),  uniqueString(resourceGroup().id))]",
+        "pgDeploymentName": "[concat(variables('postgresNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "pgAdministratorLogin": "[concat('pgUser', uniqueString(resourceGroup().id))]",
+        "pgAdministratorLoginPassword": "[concat('P', uniqueString(resourceGroup().id), 'x', '!')]",
+        "logAnalyticsName": "[concat(variables('logAnalyticsNamePrefix'), uniqueString(resourceGroup().id))]",
+        "cosmosdbName": "[concat(variables('cosmosdbNamePrefix'), uniqueString(resourceGroup().id))]",
+        "graphdbName": "[concat(variables('graphdbNamePrefix'), uniqueString(resourceGroup().id))]",
+        "aksSSHDeploymentScriptName": "[concat(variables('aksSSHDeploymentScriptPrefix'), uniqueString(resourceGroup().id))]",
+        "aksSSHDeploymentScriptDeploymentName": "[concat(variables('aksSSHDeploymentScriptPrefix'), parameters('deploymentNameSuffix'))]",
+        "RoleAssignmentAksNodePoolDeploymentName": "[concat(variables('aksName'),'nodePoolRoleAssignment', parameters('deploymentNameSuffix'))]",
+        "RoleAssignmentContainerRegistryDeploymentName": "[concat(variables('acrName'),'RoleAssignment', parameters('deploymentNameSuffix'))]",
+        "RoleAssignmentCentralKvIdentityDeploymentName": "[concat('CentralKvRoleAssignment', parameters('deploymentNameSuffix'))]",
+        "aksDeploymentName": "[concat(variables('aksNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "aksNodePoolsDeploymentName": "[concat(variables('aksNodePoolsNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "appInsightsDeploymentName": "[concat(variables('appInsightsNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "appGwDeploymentName": "[concat(variables('appGwNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "vnetDeploymentName": "[concat(variables('vnetNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "redisCacheDeploymentName": "[concat(variables('redisCacheNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "redisQueueDeploymentName": "[concat(variables('redisQueueNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "keyvaultSecretsDeploymentName": "[concat(variables('keyvaultNamePrefix'), 'Secrets', parameters('deploymentNameSuffix'))]",
+        "roleAssignmentDeploymentName": "[concat(parameters('roleAssignments'), parameters('deploymentNameSuffix'))]",
+        "airflowDeploymentName": "[concat('airflow', parameters('deploymentNameSuffix'))]",
+        "pdsComputeDeploymentName": "[concat('pds-deployment-', parameters('deploymentNameSuffix'))]",
+        "logAnalyticsDeploymentName": "[concat(variables('logAnalyticsNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "cosmosdbDeploymentName": "[concat(variables('cosmosdbNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "graphdbDeploymentName": "[concat(variables('graphdbNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "storageAccountName": "[concat(variables('storageAccountNamePrefix'), uniqueString(resourceGroup().id))]",
+        "storageAccountDeploymentName": "[concat(variables('storageAccountNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "storageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('storageAccountName'))]",
+        "cosmosdbResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.DocumentDB/databaseAccounts', variables('cosmosdbName'))]",
+        "graphdbResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.DocumentDB/databaseAccounts', variables('graphdbName'))]",
+        "logAnalyticsResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName'))]",
+        "redisCacheResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Cache/Redis', variables('redisCacheName'))]",
+        "redisQueueResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Cache/Redis', variables('redisQueueName'))]",
+        "appInsightsResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'microsoft.insights/components', variables('appInsightsName'))]",
+        "OsduManagedIdentityResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.ManagedIdentity/userAssignedIdentities', parameters('osduManagedIdentity'))]",
+        "AGICManagedIdentity": "[concat(variables('agicManagedIdentityPrefix'), uniqueString(resourceGroup().id))]",
+        "PodIdentity": "[concat(variables('PodManagedIdentityPrefix'), uniqueString(resourceGroup().id))]",
+        "PodManagedIdentityDeploymentName": "[concat(variables('PodManagedIdentityPrefix'), parameters('deploymentNameSuffix'))]",
+        "AGICmanagedIdentityDeploymentName": "[concat(variables('agicManagedIdentityPrefix'), parameters('deploymentNameSuffix'))]",
+        "gwKvCertSecretId" : "[concat('https://',parameters('certKeyVaultName'),'.vault.azure.net:443/secrets/', parameters('appGwCertificateName'))]",
+        "storageAccountShares": [
+            "unit",
+            "crs",
+            "crs-conversion"
+        ],
+        "storageAccountContainers": [
+            "system",
+            "azure-webjobs-hosts"
+        ],
+        "storageAcountKind": "StorageV2",
+        "storageAccountSkuName": "Standard_LRS",
+        "redisQueueFamily": "P",
+        "redisQueueSKU": "Premium",
+        "logAnalyticsSolutions": [
+            {
+                "solutionName": "ContainerInsights",
+                "product": "OMSGallery/ContainerInsights",
+                "publisher": "Microsoft"
+            },
+            {
+                "solutionName": "KeyVaultAnalytics",
+                "product": "OMSGallery/KeyVaultAnalytics",
+                "publisher": "Microsoft"
+            }
+        ],
+        "cosmosdbAutomaticFailover": true,
+        "cosmosdbConsistencyLevel": "Session",
+        "graphdbAutomaticFailover": true,
+        "graphdbConsistencyLevel": "Session",
+        "cosmosSqlCollections": [
+            {
+                "name": "Authority",
+                "databaseName": "osdu-system-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "EntityType",
+                "databaseName": "osdu-system-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "SchemaInfo",
+                "databaseName": "osdu-system-db",
+                "partitionKeyPath": "/partitionId"
+            },
+            {
+                "name": "Source",
+                "databaseName": "osdu-system-db",
+                "partitionKeyPath": "/id"
+            },
+            {
+                "name": "WorkflowV2",
+                "databaseName": "osdu-system-db",
+                "partitionKeyPath": "/partitionKey"
+            }
+        ],
+        "cosmosDatabases": [
+            {
+                "name": "osdu-system-db",
+                "throughput": 12000
+            }
+        ],
+        "cosmosGraphs": [
+            {
+                "name": "Entitlements",
+                "databaseName": "osdu-graph",
+                "partitionKeyPath": "/dataPartitionId"
+            }
+        ],
+        "cosmosGraphDatabases": [
+            {
+                "name": "osdu-graph",
+                "throughput": 4000
+            }
+        ],
+        // List of Roles for Role Assignments
+        "ContributorRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'b24988ac-6180-42a0-ab88-20f7382dd24c')]",
+        "ManagedIdentityOperator": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'f1a07417-d97a-45cb-824c-7a7467783830')]",
+        "ReaderRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')]",
+        "StorageQueueDataContributor": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', '974c5e8b-45b9-4653-ba55-5f855dd0fb88')]",
+        "StorageBlobDataContributor": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]",
+        // This role is covered by the contributor role given at RG level (to confirm and then remove this all together)
+        //"AzureKubernetesServiceClusterUserRoleId": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', '4abbcc35-e782-43d8-92c5-2d3f1bd2253f')]",
+        
+        // API Versions for base resources
+        "storageApiVersion": "2021-02-01",
+        "cosmosDbApiVersion": "2021-04-15",
+        "redisApiVersion": "2020-12-01",
+        "logAnalyticsApiVersion": "2020-08-01",
+        "appInsightsApiVersion": "2015-05-01",
+        "deploymentAPIVersion": "2021-04-01"
+    },
+    "resources": [
+        {
+            "condition": "[parameters('isAppInsightsRequired')]",
+            "name": "[variables('appInsightsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/AppInsights.json"
+                },
+                "parameters": {
+                    "appInsightsName": {
+                        "value": "[variables('appInsightsName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "appInsightsApiVersion": {
+                        "value": "[variables('appInsightsApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('vnetDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/virtualNetwork.json"
+                },
+                "parameters": {
+                    "vnet_name": {
+                        "value": "[variables('vnetName')]"
+                    },
+                    "data_subnet_name": {
+                        "value": "[variables('dataSubnetName')]"
+                    },
+                    "aks_subnet_name": {
+                        "value": "[variables('aksSubnetName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('aksDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('vnetDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('aksSSHDeploymentScriptDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('logAnalyticsDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/Aks.json"
+                },
+                "parameters": {
+                    "aks_name": {
+                        "value": "[variables('aksName')]"
+                    },
+                    "adminUsername": {
+                        "value": "[parameters('adminUsernameAks')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "ssh_key": {
+                        "value": "[reference(variables('aksSSHDeploymentScriptDeploymentName')).outputs.publicSshKey.value]"
+                    },
+                    "dns_prefix": {
+                        "value": "[variables('dns_prefix')]"
+                    },
+                    "logs_externalid": {
+                        "value": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName'))]"
+                    },
+                    "aksSubnet_externalid": {
+                        "value": "[reference(variables('vnetDeploymentName')).outputs.subnets.value[1].id]"
+                    }
+                }
+            }
+        },
+         {
+            "condition": "[parameters('isEckEnabled')]", 
+            "name": "[variables('aksNodePoolsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('aksDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/AksNodePools.json"
+                },
+                "parameters": {
+                    "aksName": {
+                        "value": "[variables('aksName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "dataPartitionNames": {
+                        "value": "[parameters('dataPartitionNames')]"
+                    },
+                    "nodePoolNamePrefix": {
+                        "value": "[parameters('nodePoolNamePrefix')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('RoleAssignmentAksNodePoolDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('aksDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "RoleAssignmentNodePool.json"
+                },
+                "parameters": {
+                    "aksNodepoolName": {
+                        "value": "[reference(variables('aksDeploymentName')).outputs.nodeResourceGroup.value]"
+                    },
+                    "principalId": {
+                        "value": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]"
+                    },
+                    "nodePoolVirtualMachineContributorRAId": {
+                        "value": "[parameters('nodePoolVirtualMachineContributorRAId')]"
+                    },
+                    "nodePoolManagedIdentityOperatorRAId": {
+                        "value": "[parameters('nodePoolManagedIdentityOperatorRAId')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('RoleAssignmentContainerRegistryDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('aksDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "RoleAssignmentContainerRegistry.json"
+                },
+                "parameters": {
+                    "principalId": {
+                        "value": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]"
+                    },
+                    "managedIdentityId": {
+                        "value": "[parameters('osduIdentityPrincipalID')]"
+                    },
+                    "acrName": {
+                        "value": "[parameters('controlPlaneAcrName')]"
+                    },
+                    "controlPlaneResourceGroupName": {
+                        "value": "[parameters('controlPlaneResourceGroupName')]"
+                    },
+                    "controlPlaneAcrSubscriptionId": {
+                        "value": "[parameters('controlPlaneAcrSubscriptionId')]"
+                    },
+                    "osduIdentityACRReaderRAId": {
+                        "value": "[parameters('osduIdentityACRReaderRAId')]"
+                    },
+                    "aksKubeletACRReaderRAId": {
+                        "value": "[parameters('aksKubeletACRReaderRAId')]"
+                    },
+                    "deploymentNameSuffix": {
+                        "value": "[parameters('deploymentNameSuffix')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('RoleAssignmentCentralKvIdentityDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('AGICmanagedIdentityDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('appGwDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('aksDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "RoleAssignmentCentralKvIdentity.json"
+                },
+                "parameters": {
+                    "principalIdAGIC": {
+                        "value": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.principalId.value]"
+                    },
+                    "principalIdAKS": {
+                        "value": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]"
+                    },
+                    "gwIdentityName": {
+                        "value": "[parameters('certIdentityName')]"
+                    },
+                    "gwIdentityResourceGroupName": {
+                        "value": "[parameters('certIdentityResourceGroupName')]"
+                    },
+                    "agicCentralKVManagedIdentityOperatorRAId": {
+                        "value": "[parameters('agicCentralKVManagedIdentityOperatorRAId')]"
+                    },
+                    "aksKubeletCentralKVManagedIdentityOperatorRAId": {
+                        "value": "[parameters('aksKubeletCentralKVManagedIdentityOperatorRAId')]"
+                    },
+                    "deploymentNameSuffix": {
+                        "value": "[parameters('deploymentNameSuffix')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('redisCacheDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('redisTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "redisCacheName": {
+                        "value": "[variables('redisCacheName')]"
+                    },
+                    "redisCacheAvailabilityZones": {
+                        "value": "[parameters('availabilityZonesCache')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "redisApiVersion": {
+                        "value": "[variables('redisApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('redisQueueDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('redisTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "redisCacheName": {
+                        "value": "[variables('redisQueueName')]"
+                    },
+                    "redisCacheAvailabilityZones": {
+                        "value": "[parameters('availabilityZonesQueue')]"
+                    },
+                    "redisCacheFamily": {
+                        "value": "[variables('redisQueueFamily')]"
+                    },
+                    "redisCacheSKU": {
+                        "value": "[variables('redisQueueSKU')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "redisApiVersion": {
+                        "value": "[variables('redisApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('pgDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/postgres.json"
+                },
+                "parameters": {
+                    "pg_name": {
+                        "value": "[variables('postgresName')]"
+                    },
+                    "administratorLogin": {
+                        "value": "[variables('pgAdministratorLogin')]"
+                    },
+                    "administratorLoginPassword": {
+                        "value": "[variables('pgAdministratorLoginPassword')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('logAnalyticsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/LogAnalytics.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('logAnalyticsName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "solutions": {
+                        "value": "[variables('logAnalyticsSolutions')]"
+                    },
+                    "logAnalyticsApiVersion": {
+                        "value": "[variables('logAnalyticsApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('cosmosdbDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('cosmosDbTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('cosmosdbName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "primaryReplicaLocation": {
+                        "value": "[parameters('cosmosdbReplicaLocation')]"
+                    },
+                    "enableAutomaticFailover": {
+                        "value": "[variables('cosmosdbAutomaticFailover')]"
+                    },
+                    "consistencyLevel": {
+                        "value": "[variables('cosmosdbConsistencyLevel')]"
+                    },
+                    "databases": {
+                        "value": "[variables('cosmosDatabases')]"
+                    },
+                    "sqlCollections": {
+                        "value": "[variables('cosmosSqlCollections')]"
+                    },
+                    "cosmosDbApiVersion": {
+                        "value": "[variables('cosmosDbApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('graphdbDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('cosmosDbTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('graphdbName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "primaryReplicaLocation": {
+                        "value": "[parameters('graphdbReplicaLocation')]"
+                    },
+                    "enableAutomaticFailover": {
+                        "value": "[variables('graphdbAutomaticFailover')]"
+                    },
+                    "consistencyLevel": {
+                        "value": "[variables('graphdbConsistencyLevel')]"
+                    },
+                    "graphDatabases": {
+                        "value": "[variables('cosmosGraphDatabases')]"
+                    },
+                    "graphs": {
+                        "value": "[variables('cosmosGraphs')]"
+                    },
+                    "cosmosDbApiVersion": {
+                        "value": "[variables('cosmosDbApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('storageAccountDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('storageAccountTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "storageAccountName": {
+                        "value": "[variables('storageAccountName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "skuName": {
+                        "value": "[variables('storageAccountSkuName')]"
+                    },
+                    "kind": {
+                        "value": "[variables('storageAcountKind')]"
+                    },
+                    "containers": {
+                        "value": "[variables('storageAccountContainers')]"
+                    },
+                    "fileShares": {
+                        "value": "[variables('storageAccountShares')]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('PodManagedIdentityDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('managedIdentityTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "identityName": {
+                        "value": "[variables('PodIdentity')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('AGICManagedIdentityDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('managedIdentityTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "identityName": {
+                        "value": "[variables('AGICManagedIdentity')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('appGwDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('vnetDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/AppGateway.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('appGwName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "keyvault_secret_id": {
+                        "value": "[variables('gwKvCertSecretId')]"
+                    },
+                    "ssl_certificate_name": {
+                        "value": "[parameters('appGwCertificateName')]"
+                    },
+                    "gateway_zones": {
+                        "value": []
+                    },
+                    "vnet_name": {
+                        "value": "[variables('vnetName')]"
+                    },
+                    "vnet_subnet_name": {
+                        "value": "[variables('dataSubnetName')]"
+                    },
+                    "applicationGatewayIdentity": {
+                        "value": "[parameters('certIdentityName')]"
+                    },
+                    "applicationGatewayIdentityRgName": {
+                        "value": "[parameters('certIdentityResourceGroupName')]"
+                    },
+                    "backend_address_pool_ips": {
+                        "value": "[array(variables('istioGatewayLoadBalancerIp'))]"
+                    },
+					"host_name": {
+						"value": "[parameters('dnsHost')]"
+					}
+                }
+            }
+        },
+        {
+            "name": "[variables('aksSSHDeploymentScriptDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/AksSshKey.json"
+                },
+                "parameters": {
+                    "name": {
+                        "value": "[variables('aksSSHDeploymentScriptName')]"
+                    },
+                    "keyVaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "adminUsername": {
+                        "value": "[parameters('adminUsernameAks')]"
+                    },
+                    "identityResourceId": {
+                        "value": "[variables('OsduManagedIdentityResourceId')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    }
+
+                }
+            }
+        },
+        {
+            "name": "[variables('keyvaultSecretsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('cosmosdbDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('graphdbDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('storageAccountDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('logAnalyticsDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('redisCacheDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('redisQueueDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('appInsightsDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "ComputeKVTemplate.json"
+                },
+                "parameters": {
+                    "keyvaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "appDevSpId": {
+                        "value": "[parameters('appDevSpId')]"
+                    },
+                    "aadClientId": {
+                        "value": "[parameters('aadClientId')]"
+                    },
+                    "appDevSpPassword": {
+                        "value": "[parameters('appDevSpPassword')]"
+                    },
+                    "appDevSpUsername": {
+                        "value": "[parameters('osduIdentityClientID')]"
+                    },
+                    "osduIdentityId": {
+                        "value": "[parameters('osduIdentityClientID')]"
+                    },
+                    "postgresPassword": {
+                        "value": "[variables('pgAdministratorLoginPassword')]"
+                    },
+                    "cosmosDbResourceId": {
+                        "value": "[variables('cosmosDbResourceId')]"
+                    },
+                    "graphdbResourceId": {
+                        "value": "[variables('graphdbResourceId')]"
+                    },
+                    "storageAccountResourceId": {
+                        "value": "[variables('storageAccountResourceId')]"
+                    },
+                    "logAnalyticsResourceId": {
+                        "value": "[variables('logAnalyticsResourceId')]"
+                    },
+                    "redisCacheResourceId": {
+                        "value": "[variables('redisCacheResourceId')]"
+                    },
+                    "redisCacheName": {
+                        "value": "[variables('redisCacheName')]"
+                    },
+                    "redisQueueResourceId": {
+                        "value": "[variables('redisQueueResourceId')]"
+                    },
+                    "appInsightsResourceId": {
+                        "value": "[variables('appInsightsResourceId')]"
+                    },
+                    "storageAccountName": {
+                        "value": "[variables('storageAccountName')]"
+                    },
+                    "storageApiVersion": {
+                        "value": "[variables('storageApiVersion')]"
+                    },
+                    "cosmosDbApiVersion": {
+                        "value": "[variables('cosmosDbApiVersion')]"
+                    },
+                    "redisApiVersion": {
+                        "value": "[variables('redisApiVersion')]"
+                    },
+                    "logAnalyticsApiVersion": {
+                        "value": "[variables('logAnalyticsApiVersion')]"
+                    },
+                    "appInsightsApiVersion": {
+                        "value": "[variables('appInsightsApiVersion')]"
+                    },
+                    "isAppInsightsRequired": {
+                        "value": "[parameters('isAppInsightsRequired')]"
+                    },
+                    "secretExpiryTimestampForRedisPassword": {
+                        "value": "[parameters('secretExpiryTimestampForRedisPassword')]"
+                    },
+                    "controlPlaneManagedIdentityName": {
+                        "value": "[parameters('controlPlaneManagedIdentityName')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "controlPlaneSubscriptionId": {
+                        "value": "[parameters('controlPlaneSubscriptionId')]"
+                    },
+                    "controlPlaneServiceBusQueueName": {
+                        "value": "[parameters('controlPlaneServiceBusQueueName')]"
+                    },
+                    "controlPlaneServiceBusNamespace": {
+                        "value": "[parameters('controlPlaneServiceBusNamespace')]"
+                    },
+                    "controlPlaneResourceGroupName": {
+                        "value": "[parameters('controlPlaneRPResourceGroupName')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('airflowDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('storageAccountDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "./AirflowTemplate.json"
+                },
+                "parameters": {
+                    "deploymentNameSuffix": {
+                        "value": "[parameters('deploymentNameSuffix')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "storageAccountResourceId": {
+                        "value": "[variables('storageAccountResourceId')]"
+                    },
+                    "storageAccountName": {
+                        "value": "[variables('storageAccountName')]"
+                    },
+                    "identityResourceId": {
+                        "value": "[variables('OsduManagedIdentityResourceId')]"
+                    },
+                    "identityObjectId": {
+                        "value": "[parameters('osduIdentityPrincipalID')]"
+                    },
+                    "osduIdentityCpSAContributorRAId": {
+                        "value": "[parameters('osduIdentityCpSAContributorRAId')]"
+                    }
+                }
+            }
+        },
+        {
+            "condition": "[parameters('isPetrelDDMSEnabled')]",
+            "name": "[variables('pdsComputeDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "./PDSTemplates/PDSComputeTemplate.json"
+                },
+                "parameters": {
+                    "deploymentNameSuffix": {
+                        "value": "[parameters('deploymentNameSuffix')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    },
+                    "osduIdentityPrincipalID": {
+                        "value": "[parameters('osduIdentityPrincipalID')]"
+                    },
+                    "deploymentAPIVersion": {
+                        "value": "[variables('deploymentAPIVersion')]"
+                    },
+                    "osduIdentityServiceBusDataOwnerRAId": {
+                        "value": "[parameters('osduIdentityServiceBusDataOwnerRAId')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('roleAssignmentDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('storageAccountDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('AGICManagedIdentityDeploymentName'))]",
+                "[resourceId('Microsoft.Resources/deployments', variables('aksDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LinkedTemplates/RoleAssignmentTemplate.json"
+                },
+                "parameters": {
+                    "roleAssignmentsOsduManagedIdentity": {
+                        "value": [
+                            /* 
+                            Contributor Access given to storage account explicitly in Airflow Template as deployment
+                            script used over there needs that access to create new directories in file share
+                            */
+                            // Osdu Identity Role Assignments
+                            {
+                                "name": "[parameters('osduIdentityRGContributorRAId')]",
+                                "roleDefinitionId": "[variables('ContributorRoleId')]",
+                                "principalId": "[parameters('osduIdentityPrincipalID')]",
+                                "scope": ""
+                            },
+                            {
+                                "name": "[parameters('osduIdentitySAStorageQueueDataContributorRAId')]",
+                                "roleDefinitionId": "[variables('StorageQueueDataContributor')]",
+                                "principalId": "[parameters('osduIdentityPrincipalID')]",
+                                "scope": "[format('Microsoft.Storage/storageAccounts/{0}', variables('storageAccountName'))]"
+                            },
+                            {
+                                "name": "[parameters('osduIdentitySAStorageBlobDataContributorRAId')]",
+                                "roleDefinitionId": "[variables('StorageBlobDataContributor')]",
+                                "principalId": "[parameters('osduIdentityPrincipalID')]",
+                                "scope": "[format('Microsoft.Storage/storageAccounts/{0}', variables('storageAccountName'))]"
+                            },
+                            // AGIC Managed Identity Role Assignments
+                            {
+                                "name": "[parameters('agicRGReaderRAId')]",
+                                "roleDefinitionId": "[variables('ReaderRoleId')]",
+                                "principalId": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.principalId.value]",
+                                "scope": ""
+                            },
+                            {
+                                "name": "[parameters('agicAppGatewayContributorRAId')]",
+                                "roleDefinitionId": "[variables('ContributorRoleId')]",
+                                "principalId": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.principalId.value]",
+                                "scope": "[format('Microsoft.Network/applicationGateways/{0}', variables('appGwName'))]"
+                            },
+                            // AKS Kubelet Object ID Role Assignments
+                            {
+                                "name": "[parameters('aksKubeletPodIdentityManagedIdentityOperatorRAId')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]",
+                                "scope": "[format('Microsoft.ManagedIdentity/userAssignedIdentities/{0}', variables('PodIdentity'))]"
+                            },
+                            {
+                                "name": "[parameters('aksKubeletAGICManagedIdentityManagedIdentityOperatorRAId')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]",
+                                "scope": "[format('Microsoft.ManagedIdentity/userAssignedIdentities/{0}', variables('AGICManagedIdentity'))]"
+                            },
+                            {
+                                "name": "[parameters('aksKubeletOSDUManagedIdentityManagedIdentityOperatorRAId')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]",
+                                "scope": "[format('Microsoft.ManagedIdentity/userAssignedIdentities/{0}', parameters('OsduManagedIdentity'))]"
+                            },
+							// AKS Principal Id Role Assignments
+                            {
+                                "name": "[parameters('aksPrincipalVnetContributorRAId')]",
+                                "roleDefinitionId": "[variables('ContributorRoleId')]",
+                                "principalId": "[reference(variables('aksDeploymentName')).outputs.aksPrincipalId.value]",
+                                "scope": "[format('Microsoft.Network/virtualNetworks/{0}', variables('vnetName'))]"
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    ],
+    "outputs": {
+        "certEmail": {
+            "type": "string",
+            "value": "ankitsharma@microsoft.com" //to change
+        },
+        "osduIdentityName": {
+            "type": "string",
+            "value": "[parameters('osduManagedIdentity')]"
+        },
+        "keyvault": {
+            "type": "string",
+            "value": "[parameters('keyvaultName')]"
+        },
+        "postgresHost": {
+            "type": "string",
+            "value": "[concat(reference(variables('pgDeploymentName')).outputs.serverName.value,'.postgres.database.azure.com')]"
+        },
+        "postgresUser": {
+            "type": "string",
+            "value": "[concat(variables('pgAdministratorLogin'),'@',reference(variables('pgDeploymentName')).outputs.serverName.value)]"
+        },
+        "namespace": {
+            "type": "string",
+            "value": "osdu-azure"
+        },
+        "AksClusterName": {
+            "type": "string",
+            "value": "[variables('aksName')]"
+        },
+        "appgwSubscriptionId": {
+            "type": "string",
+            "value": "[variables('subscriptionId')]"
+        },
+        "appgwResourceGroup": {
+            "type": "string",
+            "value": "[variables('rgName')]"
+        },
+        "appgwApplicationGatewayID": {
+            "type": "string",
+            "value": "[reference(variables('appGwDeploymentName')).outputs.id.value]"
+        },
+        "appgwName": {
+            "type": "string",
+            "value": "[variables('appGwName')]"
+        },
+        "AppgwFrontendIPAddress": {
+            "type": "string",
+            "value": "[reference(variables('appGwDeploymentName')).outputs.appgw_public_ip_address.value]"
+        },
+        "armAuthIdentityResourceID": {
+            "type": "string",
+            "value": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.Id.value]"
+        },
+        "armAuthIdentityClientID": {
+            "type": "string",
+            "value": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.clientId.value]"
+        },
+        "armAuthIdentityPrincipalID": {
+            "type": "string",
+            "value": "[reference(variables('AGICmanagedIdentityDeploymentName')).outputs.principalId.value]"
+        },
+        "azureIdentitiesPodidentityResourceID": {
+            "type": "string",
+            "value": "[reference(variables('PodManagedIdentityDeploymentName')).outputs.Id.value]"
+        },
+        "azureIdentitiesPodidentityClientID": {
+            "type": "string",
+            "value": "[reference(variables('PodManagedIdentityDeploymentName')).outputs.principalId.value]" // to do - get this parameter changed from service side and from here to send client id
+        },
+        "azureIdentitiesPodidentityPrincipalID": {
+            "type": "string",
+            "value": "[reference(variables('PodManagedIdentityDeploymentName')).outputs.principalId.value]"
+        },
+        "aksNodepoolName": {
+            "type": "string",
+            "value": "[reference(variables('aksDeploymentName')).outputs.nodeResourceGroup.value]"
+        },
+        "kubectlObjectId": {
+            "type": "string",
+            "value": "[reference(variables('aksDeploymentName')).outputs.kubeletObjectId.value]"
+        },
+        "azureIdentitiesOsduManagedidentityPrincipalID": {
+            "type": "string",
+            "value": "[parameters('osduIdentityPrincipalID')]"
+        },
+        "azurePDSServiceBusName": {
+            "type": "string",
+            "value": "[reference(variables('pdsComputeDeploymentName')).outputs.pdsServiceBusName.value]"
+        },
+        "istioGatewayLoadBalancerIp": {
+            "type": "string",
+            "value": "[variables('istioGatewayLoadBalancerIp')]"
+        }
+    }
+}
