@@ -1,0 +1,64 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "keyvaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Keyvault in which all these secrets are saved"
+            }
+        },
+        "redisCacheResourceId": {
+            "type": "string",
+            "metadata": {
+                "description": "Redis Cache Resource Id"
+            }
+        },
+        "redisApiVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version of Redis"
+            }
+        },
+        "secretExpiryTimestampForRedisPassword": {
+            "type": "int",
+            "metadata": {
+                "description": "The timestamp to set expiry for Redis Password Secret in Keyvault"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        }
+    },
+    "variables": {
+        "apiVersion": "2019-09-01"
+    },
+    "resources": [
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-hostname')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "tags": "[parameters('resourceTags')]",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "value": "[reference(parameters('redisCacheResourceId'), parameters('redisApiVersion')).hostname]"
+            }
+        },
+        {
+            "name": "[concat(parameters('keyvaultName'), '/', 'redis-password')]",
+            "type": "Microsoft.KeyVault/vaults/secrets",
+            "tags": "[parameters('resourceTags')]",
+            "apiVersion": "[variables('apiVersion')]",
+            "properties": {
+                "attributes": {
+                    "enabled": "true",
+                    "exp": "[parameters('secretExpiryTimestampForRedisPassword')]"
+                },
+                "value": "[listkeys(parameters('redisCacheResourceId'), parameters('redisApiVersion')).primaryKey]"
+            }
+        }          
+    ]
+}

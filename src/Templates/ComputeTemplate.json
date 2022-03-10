@@ -88,12 +88,6 @@
                 "description": "A list of a one or more Availability Zones, where the Redis queue should be allocated."
             }
         },
-        "availabilityZonesCache": {
-            "type": "array",
-            "metadata": {
-                "description": "A list of a one or more Availability Zones, where the Redis Cache should be allocated."
-            }
-        },
         "roleAssignments": {
             "type": "string",
             "defaultValue": "roleAssignments",
@@ -341,12 +335,6 @@
                 "description": "AKS Kubelet OSDUManagedIdentity ManagedIdentityOperator Role Assignment Id"
             }
         },
-        "secretExpiryTimestampForRedisPassword": {
-            "type": "int",
-            "metadata": {
-                "description": "The timestamp to set expiry for Redis Password Secret in Keyvault"
-            }
-        },
         "aksPrincipalVnetContributorRAId": {
             "type": "string",
             "metadata": {
@@ -356,14 +344,13 @@
         "dnsHost": {
             "type": "string",
             "metadata": {
-                "description": "OAK Instance's DNS"
+                "description": "Instance's DNS"
             }
         }
     },
     "variables": {
         // Resources Name Prefixes
         "appInsightsNamePrefix": "ai-",
-        "redisCacheNamePrefix": "cache-",
         "aksNamePrefix": "aks-",
         "aksNodePoolsNamePrefix": "aks-node-pools",
         "keyvaultNamePrefix": "kv-",
@@ -392,7 +379,6 @@
         "dns_prefix": "[concat(parameters('dns_prefix'),'-', uniqueString(resourceGroup().id))]",
         "appInsightsName": "[concat(variables('appInsightsNamePrefix'), uniqueString(resourceGroup().id))]",
         "appGwName": "[concat(variables('appGwNamePrefix'), uniqueString(resourceGroup().id))]",
-        "redisCacheName": "[concat(variables('redisCacheNamePrefix'), uniqueString(resourceGroup().id))]",
         "redisQueueName": "[concat(variables('redisQueueNamePrefix'), uniqueString(resourceGroup().id))]",
         "vnetName": "[concat(variables('vnetNamePrefix'), uniqueString(resourceGroup().id))]",
         "postgresName": "[concat(variables('postgresNamePrefix'),  uniqueString(resourceGroup().id))]",
@@ -412,7 +398,6 @@
         "appInsightsDeploymentName": "[concat(variables('appInsightsNamePrefix'), parameters('deploymentNameSuffix'))]",
         "appGwDeploymentName": "[concat(variables('appGwNamePrefix'), parameters('deploymentNameSuffix'))]",
         "vnetDeploymentName": "[concat(variables('vnetNamePrefix'), parameters('deploymentNameSuffix'))]",
-        "redisCacheDeploymentName": "[concat(variables('redisCacheNamePrefix'), parameters('deploymentNameSuffix'))]",
         "redisQueueDeploymentName": "[concat(variables('redisQueueNamePrefix'), parameters('deploymentNameSuffix'))]",
         "keyvaultSecretsDeploymentName": "[concat(variables('keyvaultNamePrefix'), 'Secrets', parameters('deploymentNameSuffix'))]",
         "roleAssignmentDeploymentName": "[concat(parameters('roleAssignments'), parameters('deploymentNameSuffix'))]",
@@ -427,7 +412,6 @@
         "cosmosdbResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.DocumentDB/databaseAccounts', variables('cosmosdbName'))]",
         "graphdbResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.DocumentDB/databaseAccounts', variables('graphdbName'))]",
         "logAnalyticsResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName'))]",
-        "redisCacheResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Cache/Redis', variables('redisCacheName'))]",
         "redisQueueResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Cache/Redis', variables('redisQueueName'))]",
         "appInsightsResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'microsoft.insights/components', variables('appInsightsName'))]",
         "OsduManagedIdentityResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.ManagedIdentity/userAssignedIdentities', parameters('osduManagedIdentity'))]",
@@ -753,31 +737,6 @@
             }
         },
         {
-            "name": "[variables('redisCacheDeploymentName')]",
-            "type": "Microsoft.Resources/deployments",
-            "apiVersion": "[variables('deploymentAPIVersion')]",
-            "properties": {
-                "mode": "[variables('deploymentMode')]",
-                "templateLink": {
-                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('redisTemplateSpecName'), parameters('templateSpecVersion'))]"
-                },
-                "parameters": {
-                    "redisCacheName": {
-                        "value": "[variables('redisCacheName')]"
-                    },
-                    "redisCacheAvailabilityZones": {
-                        "value": "[parameters('availabilityZonesCache')]"
-                    },
-                    "location": {
-                        "value": "[variables('rgLocation')]"
-                    },
-                    "redisApiVersion": {
-                        "value": "[variables('redisApiVersion')]"
-                    }
-                }
-            }
-        },
-        {
             "name": "[variables('redisQueueDeploymentName')]",
             "type": "Microsoft.Resources/deployments",
             "apiVersion": "[variables('deploymentAPIVersion')]",
@@ -1091,7 +1050,6 @@
                 "[resourceId('Microsoft.Resources/deployments', variables('graphdbDeploymentName'))]",
                 "[resourceId('Microsoft.Resources/deployments', variables('storageAccountDeploymentName'))]",
                 "[resourceId('Microsoft.Resources/deployments', variables('logAnalyticsDeploymentName'))]",
-                "[resourceId('Microsoft.Resources/deployments', variables('redisCacheDeploymentName'))]",
                 "[resourceId('Microsoft.Resources/deployments', variables('redisQueueDeploymentName'))]",
                 "[resourceId('Microsoft.Resources/deployments', variables('appInsightsDeploymentName'))]"
             ],
@@ -1134,12 +1092,6 @@
                     "logAnalyticsResourceId": {
                         "value": "[variables('logAnalyticsResourceId')]"
                     },
-                    "redisCacheResourceId": {
-                        "value": "[variables('redisCacheResourceId')]"
-                    },
-                    "redisCacheName": {
-                        "value": "[variables('redisCacheName')]"
-                    },
                     "redisQueueResourceId": {
                         "value": "[variables('redisQueueResourceId')]"
                     },
@@ -1166,9 +1118,6 @@
                     },
                     "isAppInsightsRequired": {
                         "value": "[parameters('isAppInsightsRequired')]"
-                    },
-                    "secretExpiryTimestampForRedisPassword": {
-                        "value": "[parameters('secretExpiryTimestampForRedisPassword')]"
                     },
                     "controlPlaneManagedIdentityName": {
                         "value": "[parameters('controlPlaneManagedIdentityName')]"

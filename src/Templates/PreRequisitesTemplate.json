@@ -13,7 +13,7 @@
             "defaultValue": "",
             "metadata": {
                 "description": "Service Principal Object Id which will be added with a policy of accessing this key vault fully."
-            } // Paas the Object Id of the service principal used for deployment of arm templates
+            } // Pass the Object Id of the service principal used for deployment of arm templates
         },
         "templateSpecResourceGroupName": {
             "type": "string",

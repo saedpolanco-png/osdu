@@ -1,0 +1,80 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "principalId": {
+            "type": "string",
+            "metadata": {
+                "description": "The principal to assign the role to"
+            }
+        },
+        "aksNodepoolName": {
+            "type": "string",
+            "metadata": {
+                "description": "aks node pool name"
+            }
+        },
+        "nodePoolManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Node Pool Managed Identity Operator Role Assignment Id"
+            }
+        },
+        "nodePoolVirtualMachineContributorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Node Pool VirtualMachine Contributor Role Assignment Id"
+            }
+        }
+    },
+    "variables": {
+        "roleAssignmentVersion": "2018-09-01-preview",
+        "deploymentMode": "Incremental",
+        "ManagedIdentityOperator": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'f1a07417-d97a-45cb-824c-7a7467783830')]",
+        "VirtualMachineContributor": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', '9980e02c-c2be-4d73-94e8-173b1dc7cf3c')]"
+
+    },
+    "resources": [
+        {
+            "apiVersion": "2020-06-01",
+            "name": "nestedTemplate",
+            "type": "Microsoft.Resources/deployments",
+            "resourceGroup": "[parameters('aksNodepoolName')]",
+            "subscriptionId": "[subscription().subscriptionId]",
+            "properties": {
+                "mode": "Incremental",
+                "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                    "contentVersion": "1.0.0.0",
+                    "parameters": {},
+                    "variables": {},
+                    "resources": [
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('nodePoolManagedIdentityOperatorRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[parameters('principalId')]",
+                                "principalType": "ServicePrincipal"
+                            }
+                        },
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('nodePoolVirtualMachineContributorRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('VirtualMachineContributor')]",
+                                "principalId": "[parameters('principalId')]",
+                                "principalType": "ServicePrincipal"
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+
+    ]
+}
