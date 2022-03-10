@@ -1,0 +1,144 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "availabilityZonesCache": {
+            "type": "array",
+            "metadata": {
+                "description": "A list of a one or more Availability Zones, where the Redis Cache should be allocated."
+            }
+        },
+        "controlPlaneSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Subscription Id"
+            }
+        },
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        },
+        "keyVaultName": {
+            "type": "string",
+            "metadata": {
+                "description": "Specifies the name of the key vault."
+            }
+        },
+        "redisTemplateSpecName": {
+            "type": "string",
+            "defaultValue": "redisSpec",
+            "metadata": {
+                "description": "Name for Redis Template Spec"
+            }
+        },
+        "resourceTags": {
+            "type": "object",
+            "metadata": {
+                "description": "Map of tags to apply to taggable resources"
+            },
+            "defaultValue": {}
+        },
+        "secretExpiryTimestampForRedisPassword": {
+            "type": "int",
+            "metadata": {
+                "description": "The timestamp to set expiry for Redis Password Secret in Keyvault"
+            }
+        },
+        "templateSpecResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Resource Group where template spec is present"
+            }
+        },
+        "templateSpecVersion": {
+            "type": "string",
+            "metadata": {
+                "description": "API Version for the Template Spec"
+            }
+        }
+    },
+    "variables": {
+        // Resources Name Prefixes
+        "redisCacheNamePrefix": "cache-",
+        "keyvaultNamePrefix": "lazy-",
+
+        // Resource variables
+        "deploymentMode": "Incremental",
+        "rgLocation": "[resourceGroup().location]",
+        "rgName": "[resourceGroup().name]",
+        "subscriptionId": "[subscription().subscriptionId]",
+        "redisCacheName": "[concat(variables('redisCacheNamePrefix'), uniqueString(resourceGroup().id))]",
+        "redisCacheDeploymentName": "[concat(variables('redisCacheNamePrefix'), parameters('deploymentNameSuffix'))]",
+        "keyvaultSecretsDeploymentName": "[concat(variables('keyvaultNamePrefix'), 'Secrets', parameters('deploymentNameSuffix'))]",
+        "redisCacheResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Cache/Redis', variables('redisCacheName'))]",
+
+        // API Versions for base resources
+        "redisApiVersion": "2020-12-01",
+        "deploymentAPIVersion": "2021-04-01"
+    },
+    "resources": [
+        {
+            "name": "[variables('redisCacheDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "id": "[resourceId(parameters('controlPlaneSubscriptionId'), parameters('templateSpecResourceGroupName'), 'Microsoft.Resources/templateSpecs/versions', parameters('redisTemplateSpecName'), parameters('templateSpecVersion'))]"
+                },
+                "parameters": {
+                    "redisCacheName": {
+                        "value": "[variables('redisCacheName')]"
+                    },
+                    "redisCacheAvailabilityZones": {
+                        "value": "[parameters('availabilityZonesCache')]"
+                    },
+                    "location": {
+                        "value": "[variables('rgLocation')]"
+                    },
+                    "redisApiVersion": {
+                        "value": "[variables('redisApiVersion')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    }
+                }
+            }
+        },
+        {
+            "name": "[variables('keyvaultSecretsDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "apiVersion": "[variables('deploymentAPIVersion')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', variables('redisCacheDeploymentName'))]"
+            ],
+            "properties": {
+                "mode": "[variables('deploymentMode')]",
+                "templateLink": {
+                    "relativePath": "LazyInfraKVTemplate.json"
+                },
+                "parameters": {
+                    "keyvaultName": {
+                        "value": "[parameters('keyvaultName')]"
+                    },
+                    "redisCacheResourceId": {
+                        "value": "[variables('redisCacheResourceId')]"
+                    },
+                    "redisApiVersion": {
+                        "value": "[variables('redisApiVersion')]"
+                    },
+                    "secretExpiryTimestampForRedisPassword": {
+                        "value": "[parameters('secretExpiryTimestampForRedisPassword')]"
+                    },
+                    "resourceTags": {
+                        "value": "[parameters('resourceTags')]"
+                    }
+                }
+            }
+        }
+    ],
+    "outputs": {
+    }
+}
