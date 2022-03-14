@@ -1,0 +1,103 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "principalId": {
+            "type": "string",
+            "metadata": {
+                "description": "The principal to assign the role to"
+            }
+        },
+        "managedIdentityId": {
+            "type": "string",
+            "metadata": {
+                "description": "The managed identity to assign the role to"
+            }
+        },
+        "acrName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of Container Registry"
+            }
+        },
+        "controlPlaneResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Resource Group Name"
+            }
+        },
+        "controlPlaneAcrSubscriptionId": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane ACR Subscription Id"
+            }
+        },
+        "osduIdentityACRReaderRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "Osdu Identity ACR Reader Role Assignment Id"
+            }
+        },
+        "aksKubeletACRReaderRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS kubelet ACR Reader Role Assignment Id"
+            }
+        },
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        }
+    },
+    "variables": {
+        "roleAssignmentVersion": "2018-09-01-preview",
+        "deploymentMode": "Incremental",
+        "Reader": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')]",
+        "scope": "[format('Microsoft.ContainerRegistry/registries/{0}', parameters('acrName'))]",
+        "nestedTemplateDeploymentName": "[concat('nestedTemplateAcr-', parameters('deploymentNameSuffix'))]"
+    },
+    "resources": [
+        {
+            "apiVersion": "2020-06-01",
+            "name": "[variables('nestedTemplateDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "resourceGroup": "[parameters('controlPlaneResourceGroupName')]",
+            "subscriptionId": "[parameters('controlPlaneAcrSubscriptionId')]",
+            "properties": {
+                "mode": "Incremental",
+                "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                    "contentVersion": "1.0.0.0",
+                    "parameters": {},
+                    "variables": {},
+                    "resources": [
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('aksKubeletACRReaderRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('Reader')]",
+                                "principalId": "[parameters('principalId')]"
+                            },
+                            "scope": "[variables('scope')]"
+                        },
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('osduIdentityACRReaderRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('Reader')]",
+                                "principalId": "[parameters('managedIdentityId')]"
+                            },
+                            "scope": "[variables('scope')]"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
