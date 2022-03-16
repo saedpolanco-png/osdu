@@ -1,0 +1,96 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "principalIdAGIC": {
+            "type": "string",
+            "metadata": {
+                "description": "The principal to assign the role to"
+            }
+        },
+        "principalIdAKS": {
+            "type": "string",
+            "metadata": {
+                "description": "The principal to assign the role to"
+            }
+        },
+        "gwIdentityName": {
+            "type": "string",
+            "metadata": {
+                "description": "Name of Gateway Identity"
+            }
+        },
+        "gwIdentityResourceGroupName": {
+            "type": "string",
+            "metadata": {
+                "description": "Control Plane Resource Group Name"
+            }
+        },
+        "agicCentralKVManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AGIC central KV ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "aksKubeletCentralKVManagedIdentityOperatorRAId": {
+            "type": "string",
+            "metadata": {
+                "description": "AKS Kubelet Central KV ManagedIdentityOperator Role Assignment Id"
+            }
+        },
+        "deploymentNameSuffix": {
+            "type": "string",
+            "metadata": {
+                "description": "Deployment name suffix will be used for all linked template deployments"
+            }
+        }
+    },
+    "variables": {
+        "roleAssignmentVersion": "2018-09-01-preview",
+        "deploymentMode": "Incremental",
+        "ManagedIdentityOperator": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Authorization/roleDefinitions/', 'f1a07417-d97a-45cb-824c-7a7467783830')]",
+        "scope": "[format('Microsoft.ManagedIdentity/userAssignedIdentities/{0}', parameters('gwIdentityName'))]",
+        "nestedTemplateDeploymentName": "[concat('nestedTemplateKv-', parameters('deploymentNameSuffix'))]"
+    },
+    "resources": [
+        {
+            "apiVersion": "2020-06-01",
+            "name": "[variables('nestedTemplateDeploymentName')]",
+            "type": "Microsoft.Resources/deployments",
+            "resourceGroup": "[parameters('gwIdentityResourceGroupName')]",
+            "properties": {
+                "mode": "Incremental",
+                "template": {
+                    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                    "contentVersion": "1.0.0.0",
+                    "parameters": {},
+                    "variables": {},
+                    "resources": [
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('agicCentralKVManagedIdentityOperatorRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[parameters('principalIdAGIC')]"
+                            },
+                            "scope": "[variables('scope')]"
+                        },
+                        {
+                            "type": "Microsoft.Authorization/roleAssignments",
+                            "apiVersion": "[variables('roleAssignmentVersion')]",
+                            "name": "[parameters('aksKubeletCentralKVManagedIdentityOperatorRAId')]",
+                            "properties": {
+                                "mode": "[variables('deploymentMode')]",
+                                "roleDefinitionId": "[variables('ManagedIdentityOperator')]",
+                                "principalId": "[parameters('principalIdAKS')]"
+                            },
+                            "scope": "[variables('scope')]"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
