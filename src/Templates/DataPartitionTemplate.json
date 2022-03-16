@@ -43,15 +43,6 @@
                 "service": "sdms"
             }
         },
-        "pdsResourceTags": {
-            "type": "object",
-            "metadata": {
-                "description": "Map of tags to apply to taggable resources"
-            },
-            "defaultValue": {
-                "service": "pds"
-            }
-        },
         "keyvaultName": {
             "type": "string",
             "metadata": {
@@ -150,18 +141,6 @@
             "metadata": {
                 "description": "Osdu Identity Azure ServiceBus Data Sender Role Assignment Id"
             }
-        },
-        "osduIdentityPdsSAContributorRAId": {
-            "type": "string",
-            "metadata": {
-                "description": "OSDU Identity Pds SA Contributor Role Assignment Id"
-            }
-        },
-        "osduIdentityPdsSABlobDataContributorRAId": {
-            "type": "string",
-            "metadata": {
-                "description": "OSDU Identity pds SA BlobDataContributor Role Assignment Id"
-            }
         }
     },
     "variables": {
@@ -171,7 +150,6 @@
         "dataStorageAccountNamePrefix": "data",
         "ingestStorageAccountNamePrefix": "ingest",
         "sdmsStorageAccountNamePrefix": "sdms",
-        "pdsDeploymentSuffix": "pds-deployment-",
         "cosmosdbNamePrefix": "db-",
         "serviceBusNamespacePrefix": "bus-",
         "eventGridNamePrefix": "grid-",
@@ -547,7 +525,6 @@
         "sdmsStorageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('sdmsStorageAccount').name)]",
         "storageAccountResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.Storage/storageAccounts', variables('dataStorageAccount').name)]",
         "serviceBusResourceId": "[resourceId(variables('subscriptionId'),variables('rgName'),'Microsoft.ServiceBus/namespaces/AuthorizationRules', variables('serviceBusNamespace'),'RootManageSharedAccessKey')]",
-        "pdsDPDeploymentName": "[concat(variables('pdsDeploymentSuffix'),parameters('deploymentNameSuffix'))]",
         // API Versions for base resources
         "storageApiVersion": "2021-02-01",
         "cosmosDbApiVersion": "2021-04-15",
@@ -653,68 +630,6 @@
                     },
                     "storageApiVersion": {
                         "value": "[variables('storageApiVersion')]"
-                    }
-                }
-            }
-        },
-        {
-            "condition": "[parameters('isPetrelDDMSEnabled')]",
-            "name": "[variables('pdsDPDeploymentName')]",
-            "type": "Microsoft.Resources/deployments",
-            "apiVersion": "2021-04-01",
-            "dependsOn": [
-                "[resourceId('Microsoft.Resources/deployments', variables('cosmosdbDeploymentName'))]"
-            ],
-            "properties": {
-                "mode": "[variables('deploymentMode')]",
-                "templateLink": {
-                    "relativePath": "./PDSTemplates/PDSDataPartitionTemplate.json"
-                },
-                "parameters": {
-                    "deploymentNameSuffix": {
-                        "value": "[parameters('deploymentNameSuffix')]"
-                    },
-                    "pdsResourceTags": {
-                        "value": "[union(parameters('resourceTags'),parameters('pdsResourceTags'))]"
-                    },
-                    "osduIdentityPrincipalID": {
-                        "value": "[parameters('osduIdentityPrincipalId')]"
-                    },
-                    "deploymentAPIVersion": {
-                        "value": "2021-04-01"
-                    },
-                    "templateSpecResourceGroupName": {
-                        "value": "[parameters('templateSpecResourceGroupName')]"
-                    },
-                    "computeResourceGroup": {
-                        "value": "[parameters('computeResourceGroup')]"
-                    },
-                    "dataPartitionId": {
-                        "value": "[parameters('dataPartitionID')]"
-                    },
-                    "keyvaultName": {
-                        "value": "[parameters('keyvaultName')]"
-                    },
-                    "templateSpecVersion": {
-                        "value": "[parameters('templateSpecVersion')]"
-                    },
-                    "storageAccountTemplateSpecName": {
-                        "value": "[parameters('storageAccountTemplateSpecName')]"
-                    },
-                    "location": {
-                        "value": "[variables('rgLocation')]"
-                    },
-                    "templateSpecSubscriptionId": {
-                        "value": "[parameters('templateSpecSubscriptionId')]"
-                    },
-                    "CosmosDBAccountName": {
-                        "value": "[variables('cosmosdbName')]"
-                    },
-                    "osduIdentityPdsSAContributorRAId": {
-                        "value": "[parameters('osduIdentityPdsSAContributorRAId')]"
-                    },
-                    "osduIdentityPdsSABlobDataContributorRAId": {
-                        "value": "[parameters('osduIdentityPdsSABlobDataContributorRAId')]"
                     }
                 }
             }
@@ -983,10 +898,6 @@
         "sdmsStorageAccount": {
             "type": "object",
             "value": "[reference(variables('sdmsStorageAccount').deploymentName).outputs]"
-        },
-        "pdsDPDeployment": {
-            "type": "object",
-            "value": "[reference(variables('pdsDPDeploymentName')).outputs]"
         },
         "ingestStorageAccount": {
             "type": "object",

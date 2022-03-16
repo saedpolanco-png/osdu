@@ -402,7 +402,6 @@
         "keyvaultSecretsDeploymentName": "[concat(variables('keyvaultNamePrefix'), 'Secrets', parameters('deploymentNameSuffix'))]",
         "roleAssignmentDeploymentName": "[concat(parameters('roleAssignments'), parameters('deploymentNameSuffix'))]",
         "airflowDeploymentName": "[concat('airflow', parameters('deploymentNameSuffix'))]",
-        "pdsComputeDeploymentName": "[concat('pds-deployment-', parameters('deploymentNameSuffix'))]",
         "logAnalyticsDeploymentName": "[concat(variables('logAnalyticsNamePrefix'), parameters('deploymentNameSuffix'))]",
         "cosmosdbDeploymentName": "[concat(variables('cosmosdbNamePrefix'), parameters('deploymentNameSuffix'))]",
         "graphdbDeploymentName": "[concat(variables('graphdbNamePrefix'), parameters('deploymentNameSuffix'))]",
@@ -1181,35 +1180,6 @@
             }
         },
         {
-            "condition": "[parameters('isPetrelDDMSEnabled')]",
-            "name": "[variables('pdsComputeDeploymentName')]",
-            "type": "Microsoft.Resources/deployments",
-            "apiVersion": "[variables('deploymentAPIVersion')]",
-            "properties": {
-                "mode": "[variables('deploymentMode')]",
-                "templateLink": {
-                    "relativePath": "./PDSTemplates/PDSComputeTemplate.json"
-                },
-                "parameters": {
-                    "deploymentNameSuffix": {
-                        "value": "[parameters('deploymentNameSuffix')]"
-                    },
-                    "resourceTags": {
-                        "value": "[parameters('resourceTags')]"
-                    },
-                    "osduIdentityPrincipalID": {
-                        "value": "[parameters('osduIdentityPrincipalID')]"
-                    },
-                    "deploymentAPIVersion": {
-                        "value": "[variables('deploymentAPIVersion')]"
-                    },
-                    "osduIdentityServiceBusDataOwnerRAId": {
-                        "value": "[parameters('osduIdentityServiceBusDataOwnerRAId')]"
-                    }
-                }
-            }
-        },
-        {
             "name": "[variables('roleAssignmentDeploymentName')]",
             "type": "Microsoft.Resources/deployments",
             "apiVersion": "[variables('deploymentAPIVersion')]",
@@ -1378,10 +1348,6 @@
         "azureIdentitiesOsduManagedidentityPrincipalID": {
             "type": "string",
             "value": "[parameters('osduIdentityPrincipalID')]"
-        },
-        "azurePDSServiceBusName": {
-            "type": "string",
-            "value": "[reference(variables('pdsComputeDeploymentName')).outputs.pdsServiceBusName.value]"
         },
         "istioGatewayLoadBalancerIp": {
             "type": "string",
